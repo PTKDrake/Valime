@@ -1,4 +1,4 @@
-# Anilili TV pairing protocol (v1, draft)
+# Valime TV pairing protocol (v1, draft)
 
 How a phone running the `mobile` flavor signs a `tv` install into AniList or MyAnimeList over the
 local network, without either credential touching a third party.
@@ -7,10 +7,10 @@ local network, without either credential touching a third party.
 
 | Piece | Where |
 | --- | --- |
-| Crypto, frames, handshake | `com.anilili.data.pairing` — `PairingCrypto`, `PairingFrames`, `PairingHandshake` |
+| Crypto, frames, handshake | `com.ptkdrake.valime.data.pairing` — `PairingCrypto`, `PairingFrames`, `PairingHandshake` |
 | Conversation and sockets | `PairingConversation`, `PairingTransport` |
 | mDNS | `PairingDiscovery` |
-| Screens and state | `com.anilili.ui.pairing` — `TvPairingScreen`, `PhonePairingScreen`, both ViewModels |
+| Screens and state | `com.ptkdrake.valime.ui.pairing` — `TvPairingScreen`, `PhonePairingScreen`, both ViewModels |
 | Entry points | `ProfileScreen` — "Sign in from my phone" (TV), "Link a TV" (phone) |
 
 What has **not** happened: no two-device run. Everything below is verified by unit tests and by
@@ -19,7 +19,7 @@ both flavors compiling, linting and assembling — not by a phone talking to a t
 ## Why this exists
 
 TV sign-in drives the real anilist.co login page in a WebView with a hand-written D-pad focus
-walker ([`LoginWebView.kt`](../app/src/main/java/com/anilili/ui/profile/LoginWebView.kt)). Two
+walker ([`LoginWebView.kt`](../app/src/main/java/com/ptkdrake/valime/ui/profile/LoginWebView.kt)). Two
 cross-origin overlays now sit in front of the form — a Cloudflare Turnstile check and a Google
 Funding Choices consent modal — and neither is navigable with a remote in practice. Viewers report
 being unable to link an account at all.
@@ -44,8 +44,8 @@ The phone is always the TCP client. The TV never dials out.
 The TV registers an NSD service while — and only while — pairing mode is open.
 
 ```
-type:  _anilili._tcp.
-name:  <device label>            e.g. "Anilili on BRAVIA-XR"
+type:  _valime._tcp.
+name:  <device label>            e.g. "Valime on BRAVIA-XR"
 port:  <ephemeral, OS-assigned>
 TXT:   v=1                       protocol version
        id=<8 hex chars>          session id, so a phone can dedupe re-registrations
@@ -86,7 +86,7 @@ is immutable so key material cannot be mutated under a session that already used
 
 All primitives are already in the tree. `fr.acinq.secp256k1` ships for the Nostr update verifier,
 its R8 keep rule is already in place (added after
-[the update channel shipped inert for a release](../app/src/main/java/com/anilili/data/update/NostrUpdateSource.kt#L202)),
+[the update channel shipped inert for a release](../app/src/main/java/com/ptkdrake/valime/data/update/NostrUpdateSource.kt#L202)),
 and the `-jni-jvm` variant is already a `testImplementation` dependency — so the entire handshake is
 unit-testable on the JVM with no device attached.
 
@@ -144,10 +144,10 @@ bytes each.
 
 ```
 Z          = ECDH(d_self, Q_peer)                      // 32 bytes, identical on both sides
-transcript = "anilili-pair/1" || Qp || Qtv || Np || Ntv || svc
+transcript = "valime-pair/1" || Qp || Qtv || Np || Ntv || svc
 PRK        = HKDF-Extract(salt = SHA256(transcript), IKM = Z)
-K_session  = HKDF-Expand(PRK, "anilili-pair/1 session", 32)
-sas_bytes  = HKDF-Expand(PRK, "anilili-pair/1 sas", 4)
+K_session  = HKDF-Expand(PRK, "valime-pair/1 session", 32)
+sas_bytes  = HKDF-Expand(PRK, "valime-pair/1 sas", 4)
 SAS        = (be_uint32(sas_bytes) mod 1_000_000), zero-padded to 6 digits
 ```
 
@@ -224,7 +224,7 @@ logging out on one does not disturb the other.
 
 > **Code hazard.** `AuthManager.authorizeUrl()` stashes `pendingOAuthState` in an object singleton
 > and `extractToken()` validates against it
-> ([`AuthManager.kt:51`](../app/src/main/java/com/anilili/data/auth/AuthManager.kt#L51)).
+> ([`AuthManager.kt:51`](../app/src/main/java/com/ptkdrake/valime/data/auth/AuthManager.kt#L51)).
 > A pairing authorization must not clobber the phone's own login state — give the pairing flow its
 > own state value instead of mutating the singleton.
 
@@ -235,7 +235,7 @@ mode and sends the derived `code_challenge` in frame 2; the phone authorizes wit
 the code; the TV performs the token exchange itself.
 
 This is *not* about hiding the verifier from the phone — MAL supports `code_challenge_method=plain`
-only ([`MalAuthManager.kt:79`](../app/src/main/java/com/anilili/data/auth/MalAuthManager.kt#L79)),
+only ([`MalAuthManager.kt:79`](../app/src/main/java/com/ptkdrake/valime/data/auth/MalAuthManager.kt#L79)),
 so under `plain` the challenge *is* the verifier and the phone necessarily sees it. It is about
 **independent token lifecycles**. MAL rotates the refresh token on every refresh; if both devices
 held the same pair, whichever refreshed first would silently log the other out. Exchanging on the
@@ -292,7 +292,7 @@ from `ADVERTISING` by any path, including process death — the TV must not be l
 
 Both services usually **skip the consent screen** for an already-authorized account, so the phone's
 OAuth step will often flash past in under a second.
-[`LoginWebView.kt:992`](../app/src/main/java/com/anilili/ui/profile/LoginWebView.kt#L992) already
+[`LoginWebView.kt:992`](../app/src/main/java/com/ptkdrake/valime/ui/profile/LoginWebView.kt#L992) already
 documents this and warns that it reads as "nothing happened" — a viewer previously reported a
 successful login as a failure for exactly this reason. The pairing UI must confirm loudly on both
 screens.
@@ -311,7 +311,7 @@ The JVM secp256k1 artifact means almost all of this is testable without a device
 - **Rollover test:** assert the TV's keypair, nonce and verifier all differ after an abort.
 - Frame codec: truncated frames, oversized length prefix, trailing bytes.
 
-On-device, the two emulators (`anilili_phone`, `anilili_tv`) are on the same host network and
+On-device, the two emulators (`valime_phone`, `valime_tv`) are on the same host network and
 should discover each other; real-hardware testing needs a router that does not isolate clients.
 
 ## Diagnosing a failure in the field

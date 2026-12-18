@@ -1,6 +1,6 @@
 # Usage ping
 
-Every Anilili app (Android phone and TV, desktop, iOS) sends the same once-a-day ping so the
+Every Valime app (Android phone and TV, desktop, iOS) sends the same once-a-day ping so the
 project can count its daily and monthly users, follow retention and reinstalls, and see platforms,
 versions, places, devices, settings, how much the app is used, and which devices belong to one
 person. This file is the contract; the same copy is `docs/USAGE-PING.md` in each app. Change them
@@ -13,7 +13,7 @@ dropped rather than refused, so an app can add them one at a time.
 ## What is sent
 
 ```
-POST https://pulse.anilili.workers.dev/v1/ping
+POST https://pulse.valime.workers.dev/v1/ping
 Content-Type: application/json
 
 {"device":"3f1c…(64 hex)","platform":"android-tv","version":"0.1.90","build":101,"accounts":["anilist"],"first":false,
@@ -46,19 +46,19 @@ stored; it also keys an in-memory rate limit.
 
 ### The device ID
 
-`device` = lowercase hex SHA-256 of `"anilili-usage-v1:" + <raw ID>`, where the raw ID is one that
+`device` = lowercase hex SHA-256 of `"valime-usage-v1:" + <raw ID>`, where the raw ID is one that
 survives uninstalling the app, so a reinstall is recognised as the same device:
 
 | Platform | Raw ID |
 | --- | --- |
 | Android | `Settings.Secure.ANDROID_ID` (per device and signing key; a factory reset changes it). If it is missing, a random UUID kept in the app's preferences. |
-| iOS | A random UUID kept in the Keychain (`com.anilili.ios.usage`, this device only, not synced). The Keychain outlives the app; re-signing under another Apple ID loses it. |
+| iOS | A random UUID kept in the Keychain (`com.ptkdrake.valime.ios.usage`, this device only, not synced). The Keychain outlives the app; re-signing under another Apple ID loses it. |
 | Windows | `MachineGuid` under `HKLM\SOFTWARE\Microsoft\Cryptography`. |
 | macOS | `IOPlatformUUID` (from `ioreg`). |
 | Linux | `/etc/machine-id`, else `/var/lib/dbus/machine-id`. |
 
 When no raw ID can be read, the app falls back to a random UUID kept in its own storage (counted
-as a new device after a reinstall). The salt makes the ID useless outside Anilili: it matches
+as a new device after a reinstall). The salt makes the ID useless outside Valime: it matches
 nothing another app or service sees.
 
 How the platform is chosen:
@@ -71,11 +71,11 @@ How the platform is chosen:
 ### `people`: one person's devices
 
 For each signed-in list service, in the order AniList, MAL, Simkl: the lowercase hex SHA-256 of
-`"anilili-person-v1:" + service + ":" + <the service's user ID>`, where the service is `anilist`,
+`"valime-person-v1:" + service + ":" + <the service's user ID>`, where the service is `anilist`,
 `mal` or `simkl` and the user ID is the account's numeric ID as the service gives it (AniList's
 `Viewer.id`, MAL's user `id`, Simkl's account `id`), as a decimal string. Each app's tests check
-the same value: `sha256("anilili-person-v1:anilist:123456")` =
-`79f2ba9972b3e2f1fb4ee6ce0e47fe7ca11faa2c8d7d435eed44eac40f938860`.
+the same value: `sha256("valime-person-v1:anilist:123456")` =
+`4c81bd5bedd65d49b9cb0451dd25008b08717960af0b3044127db27e6682db9f`.
 
 The same account gives the same hash on every device, so the dashboard can see that one person
 uses a phone, a TV and a PC. The server hashes it again under its secret key before storing it, so
@@ -166,5 +166,5 @@ its `first`.
 
 ## Reading the counts
 
-The dashboard is `https://pulse.anilili.workers.dev/dash` (it asks for the stats key). The
+The dashboard is `https://pulse.valime.workers.dev/dash` (it asks for the stats key). The
 Worker, its database and the keys live outside the app repositories.

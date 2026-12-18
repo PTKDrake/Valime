@@ -1,50 +1,51 @@
 <p align="center">
-  <img src="docs/assets/icon.png" width="104" alt="Anilili app icon" />
+  <img src="docs/assets/icon.png" width="112" alt="Valime app icon" />
 </p>
 
-<h1 align="center">Anilili</h1>
+<h1 align="center">Valime</h1>
 
 <p align="center">
-  <strong>Anime, beautifully native on Android.</strong><br />
-  Fast multi-source playback, offline downloads, AniList/MAL sync, and a remote-first TV experience.
+  <strong>Anime, beautifully native on Android — in your language.</strong><br />
+  Multi-source playback, offline downloads, AniList / MAL / Simkl sync, localized titles and
+  synopses, and a remote-first TV experience.
 </p>
 
 <p align="center">
-  <a href="https://discord.gg/Anilili">
-    <img src="https://img.shields.io/badge/Get_the_APK-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Get the Anilili APK on Discord" />
-  </a>
-  <a href="https://discord.gg/Anilili">
-    <img src="https://img.shields.io/badge/Join_Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join the Anilili Discord server" />
+  <a href="https://github.com/PTKDrake/Valime/releases/latest">
+    <img src="https://img.shields.io/badge/Get_the_APK-24292F?style=for-the-badge&logo=github&logoColor=white" alt="Get the Valime APK from GitHub Releases" />
   </a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/OWNER/Anilili/releases/latest"><img src="https://img.shields.io/github/v/release/OWNER/Anilili?style=flat-square&label=release&color=8979F2" alt="Latest GitHub release" /></a>
-  <a href="https://github.com/OWNER/Anilili/releases"><img src="https://img.shields.io/github/downloads/OWNER/Anilili/total?style=flat-square&label=downloads&color=8979F2" alt="Total GitHub downloads" /></a>
+  <a href="https://github.com/PTKDrake/Valime/releases/latest"><img src="https://img.shields.io/github/v/release/PTKDrake/Valime?style=flat-square&label=release&color=E11D48" alt="Latest GitHub release" /></a>
   <img src="https://img.shields.io/badge/Android-5.1%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 5.1 and newer" />
-  <img src="https://img.shields.io/badge/Kotlin-Native_UI-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Built with Kotlin" />
+  <img src="https://img.shields.io/badge/Kotlin-Jetpack_Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Built with Kotlin and Jetpack Compose" />
   <img src="https://img.shields.io/badge/Android_TV-Fire_TV-FF9900?style=flat-square&logo=amazonfiretv&logoColor=white" alt="Android TV and Fire TV" />
+  <img src="https://img.shields.io/badge/License-MIT--0-FACC15?style=flat-square" alt="MIT No Attribution licence" />
 </p>
 
 <p align="center">
-  <a href="https://OWNER.github.io/Anilili/">Website</a> ·
-  <a href="https://github.com/OWNER/Anilili/releases">All releases</a> ·
-  <a href="https://github.com/OWNER/Anilili/issues">Report a problem</a>
+  <a href="https://ptkdrake.github.io/Valime/">Website</a> ·
+  <a href="https://github.com/PTKDrake/Valime/releases">All releases</a> ·
+  <a href="https://github.com/PTKDrake/Valime/issues">Report a problem</a>
 </p>
 
 ---
 
 ## Made for every Android screen
 
-Anilili is a native Kotlin and Jetpack Compose anime client for phones, tablets, Android TV,
-and Fire TV. It combines discovery, streaming, downloads, list management, and progress sync
-in one adaptive interface—without wrapping the whole experience in a website.
+Valime is a native Kotlin and Jetpack Compose anime client for phones, tablets, Android TV and
+Fire TV. Discovery, streaming, downloads, list management and progress sync live in one adaptive
+interface — not a website in a wrapper — and the whole app speaks your language, down to the
+anime titles and synopses.
 
-| Watch your way | Your anime, in sync | Built for the couch |
+| Watch your way | Your anime, in your language | Built for the couch |
 | --- | --- | --- |
-| Native Media3 playback, multiple sources, subtitles, skip intro/outro, quality selection, PiP, casting controls, and offline episodes. | Sign in with AniList or MyAnimeList, update your list from the player, resume episodes, and optionally sync watched progress. | Large-screen layouts, D-pad navigation, visible focus states, TV-safe spacing, and player controls designed for a remote. |
+| Native Media3 playback across many sources, subtitles in 40 languages, skip intro/outro, quality selection, PiP, casting and offline episodes. | English, Español and Tiếng Việt interface; titles, synopses, genres and trailers shown in the app language, with optional extra title languages under each name. | Large-screen layouts, D-pad navigation, visible focus states, TV-safe spacing and player controls designed for a remote. |
 
-## Mobile experience
+## Screenshots
+
+Shown with the Vietnamese interface.
 
 <table>
   <tr>
@@ -53,252 +54,180 @@ in one adaptive interface—without wrapping the whole experience in a website.
     <th width="33%">Details &amp; airing info</th>
   </tr>
   <tr>
-    <td><a href="showcase/mobile/home.webp"><img src="showcase/mobile/home.webp" width="100%" alt="Anilili mobile home with featured anime and continue watching" /></a></td>
-    <td><a href="showcase/mobile/discover.webp"><img src="showcase/mobile/discover.webp" width="100%" alt="Anilili mobile anime discovery and search screen" /></a></td>
-    <td><a href="showcase/mobile/details.webp"><img src="showcase/mobile/details.webp" width="100%" alt="Anilili mobile anime details screen" /></a></td>
+    <td><a href="showcase/mobile/home.webp"><img src="showcase/mobile/home.webp" width="100%" alt="Valime mobile home with featured anime and continue watching" /></a></td>
+    <td><a href="showcase/mobile/discover.webp"><img src="showcase/mobile/discover.webp" width="100%" alt="Valime mobile anime discovery and search screen" /></a></td>
+    <td><a href="showcase/mobile/details.webp"><img src="showcase/mobile/details.webp" width="100%" alt="Valime mobile anime details screen" /></a></td>
   </tr>
 </table>
 
 <p align="center">
-  <strong>Native player with episodes, captions, casting, fullscreen, and list controls</strong><br /><br />
-  <a href="showcase/mobile/player.webp"><img src="showcase/mobile/player.webp" width="92%" alt="Anilili native mobile video player controls" /></a>
-</p>
-
-## TV experience
-
-<table>
-  <tr>
-    <th width="50%">A cinematic, remote-friendly home</th>
-    <th width="50%">Details and episodes side by side</th>
-  </tr>
-  <tr>
-    <td><a href="showcase/tv/home.webp"><img src="showcase/tv/home.webp" width="100%" alt="Anilili home screen on Android TV" /></a></td>
-    <td><a href="showcase/tv/details.webp"><img src="showcase/tv/details.webp" width="100%" alt="Anilili anime details and episode list on Android TV" /></a></td>
-  </tr>
-</table>
-
-<p align="center">
-  <strong>Fullscreen playback designed around D-pad controls</strong><br /><br />
-  <a href="showcase/tv/player.webp"><img src="showcase/tv/player.webp" width="92%" alt="Anilili fullscreen Android TV player controls" /></a>
+  <strong>Native player with episodes, captions, casting, fullscreen and list controls</strong><br /><br />
+  <a href="showcase/mobile/player.webp"><img src="showcase/mobile/player.webp" width="92%" alt="Valime native mobile video player controls" /></a>
 </p>
 
 ## Highlights
 
-- **Multiple streaming sources:** automatic discovery and fallback across Miruro and
-  Anivexa-backed providers, with server priority and sub/dub language filtering.
+- **Your language, end to end:** the interface ships in English, Spanish and Vietnamese and follows
+  the system language or a choice in Settings. Anime titles, synopses, genre tags and trailers come
+  from TMDB in the app language — bundled for thousands of series so lists open already
+  translated, and refreshed from TMDB whenever a detail page opens, new series included. Extra
+  title languages (for example English and Japanese) can be shown under each name.
+- **Multiple streaming sources:** automatic discovery and fallback across many providers, with
+  server priority and sub/dub language filtering.
 - **Native video player:** Media3 playback with quality selection, audio tracks, provider captions,
-  manual subtitle-file import, optional free OpenSubtitles search, caption styling and timing,
-  playback speed, content scaling, gestures, PiP, and casting controls.
+  subtitle-file import, optional OpenSubtitles search with a 40-language picker, caption styling
+  and timing, playback speed, content scaling, gestures, PiP and casting controls.
 - **Offline viewing:** background episode downloads, external subtitles, progress notifications,
-  offline playback, and optional MP4 export to `Downloads/Anilili/`.
-- **AniList and MyAnimeList:** optional login, list views, Add to My List from the player,
-  continue watching, resume positions, and watched-episode progress sync.
+  offline playback, and optional MP4 export to `Downloads/Valime/`.
+- **AniList, MyAnimeList and Simkl:** optional login, list views, Add to My List from the player,
+  continue watching, resume positions and watched-episode progress sync.
 - **Smart episode controls:** autoplay, skip intro/outro, episode drawer, next/previous navigation,
   and subtitle delay that can persist across a season.
+- **Make it yours:** ten accent colours, each with a matching launcher icon, plus a themed
+  (Material You) icon on Android 13+.
 - **Phone and TV interfaces:** adaptive Compose layouts for touch, D-pad, Android TV, Fire TV,
-  tablets, landscape playback, and older low-memory devices.
-- **Backup and restore:** save every setting, your saved anime and Continue Watching to one JSON
-  file, and restore it on another device or after a reinstall — a quick way to set a TV up from a
-  phone. Logins can travel too, sealed under a passphrase you choose: AniList and OpenSubtitles as
-  themselves, MyAnimeList as a one-time sign-in the restoring device redeems for a session of its
-  own. Without the passphrase the file signs nobody in.
-- **Discord rich presence:** optional, off until you connect an account — shows the title, the
-  episode and how far in you are on your Discord profile. Discord's consent screen asks for more
-  than this uses: the only permission that can set an activity is bundled with friends-list and
-  game-invite access, and that bundle cannot be narrowed by an app. Anilili only ever sets your
-  activity; it has no code that reads your friends, invites or messages, and Discord states on
-  that same screen that the app cannot read or send messages as you.
-- **Useful diagnostics:** shareable support reports containing app, playback, device, network,
-  and recent diagnostic information when troubleshooting is needed.
+  tablets, landscape playback and older low-memory devices.
+- **Backup and restore:** every setting, your saved anime and Continue Watching in one JSON file,
+  restorable on another device — a quick way to set a TV up from a phone. Logins can travel too,
+  sealed under a passphrase you choose. Backups made with Anilili restore as well.
+- **Discord Rich Presence:** optional and off until you connect an account — shows the title, the
+  episode and how far in you are on your Discord profile. Valime only ever sets your activity; it
+  has no code that reads your friends, invites or messages.
+- **Private by default:** no account of its own, no adverts, no analytics. The usage ping and the
+  in-app update check inherited from Anilili are switched off in this build.
+- **Useful diagnostics:** shareable support reports with app, playback, device and network details
+  for troubleshooting, created only when you ask for one.
 
 <details>
   <summary><strong>Streaming providers</strong></summary>
 
-Anilili can resolve episodes from Miruro, Senshi, AniBD, AniKoto, KickAssAnime, AllAnime,
-AnimeKai, ReAnime, AniZone, AnimeGG, AniNeko, 2DHive, RareAnimes, and additional compatible
-sources. Availability can vary by title, language, region, and provider uptime.
+Valime can resolve episodes from Miruro, Senshi, AniBD, AniKoto, KickAssAnime, AllAnime,
+AnimeKai, ReAnime, AniZone, AnimeGG, AniNeko, 2DHive, RareAnimes and other compatible sources.
+Availability varies by title, language, region and provider uptime.
 
 </details>
 
 ## Install
 
-1. Open the Discord server below and download the **Universal APK** posted there.
-2. Open the APK and allow installation from Discord or your file manager if Android asks.
-3. Launch Anilili. Signing in to AniList or MyAnimeList is optional.
+1. Open the [latest release](https://github.com/PTKDrake/Valime/releases/latest) and download the
+   APK that matches your device (table below).
+2. Open the APK and allow installation from your browser or file manager if Android asks.
+3. Launch Valime. Signing in to AniList, MyAnimeList or Simkl is optional.
 
-<p align="center">
-  <a href="https://discord.gg/Anilili">
-    <img src="https://img.shields.io/badge/Get_the_APK_on_Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Get the APK on Discord" />
-  </a>
-</p>
-
-On a TV or Fire TV device, take the **TV build** from the same group — transfer it from a phone, or
-open Discord on the TV — then install it with the system package installer.
-
-Every build below is posted in the group. Pick the file that matches the device; the plain
-`Anilili.apk` and `Anilili_tv.apk` run everywhere and are the safe choice if unsure.
+Valime does not check for updates by itself: watch the releases page (GitHub → Watch → Custom →
+Releases) to hear about new versions. A new APK installs over the old one and keeps your data.
 
 ### Phones and tablets
 
 | APK | Best for |
 | --- | --- |
-| `Anilili.apk` | **Recommended.** Universal build, runs on every phone and tablet. |
-| `Anilili_arm64-v8a.apk` | Smaller download for modern 64-bit devices. |
-| `Anilili_armeabi-v7a.apk` | Older 32-bit devices. |
+| `Valime.apk` | **Recommended.** Universal build, runs on every phone and tablet. |
+| `Valime_arm64-v8a.apk` | Smaller download for modern 64-bit devices. |
+| `Valime_armeabi-v7a.apk` | Older 32-bit devices. |
 
 ### Android TV, Google TV and Fire TV
 
 | APK | Best for |
 | --- | --- |
-| `Anilili_tv.apk` | **Recommended.** Universal TV build. |
-| `Anilili_tv_arm64-v8a.apk` | 64-bit TV boxes and newer Fire TV sticks. |
-| `Anilili_tv_armeabi-v7a.apk` | 32-bit Fire OS sticks. |
+| `Valime_tv.apk` | **Recommended.** Universal TV build. |
+| `Valime_tv_arm64-v8a.apk` | 64-bit TV boxes and newer Fire TV sticks. |
+| `Valime_tv_armeabi-v7a.apk` | 32-bit Fire OS sticks. |
 
-The TV build is the same app tuned for the living room: it drops Google Cast (a TV is where a cast
-*ends up*, and Fire TV's Play Services cannot serve the Cast module at all), which makes it about
-1 MB smaller and removes a class of start-up failure. Both builds share an application id, so an
-existing install updates in place either way — and the in-app updater keeps each device on its own
-build.
+The TV build is the same app tuned for the living room. It leaves out Google Cast (a TV is where a
+cast *ends up*, and Fire TV cannot load the Cast module), which makes it smaller and removes a
+class of start-up failure. Both builds share one application id, so either updates in place.
 
 **Compatibility:** Android 5.1 / Fire OS 5 (API 22) or newer.
 
-## Community and support
+## Support
 
-The Discord server is the quickest place for release announcements, help, feedback, and
-provider-status discussions. For reproducible bugs, you can also open a GitHub issue and attach
-the app's shared diagnostics ZIP when appropriate.
-
-<p align="center">
-  <a href="https://discord.gg/Anilili">
-    <img src="https://img.shields.io/badge/Join_the_Discord_Server-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join the Discord server" />
-  </a>
-  <a href="https://github.com/OWNER/Anilili/issues/new">
-    <img src="https://img.shields.io/badge/Report_a_Bug-24292F?style=for-the-badge&logo=github&logoColor=white" alt="Report a bug on GitHub" />
-  </a>
-</p>
+For help, feedback and reproducible bugs, [open a GitHub issue](https://github.com/PTKDrake/Valime/issues/new)
+and attach the diagnostics ZIP from Settings when it helps.
 
 ## Build from source
 
 <details>
-  <summary>Developer setup and release notes</summary>
+  <summary>Developer setup</summary>
 
 ### Requirements
 
-- JDK 17
-- Android Studio or Android SDK API 36
-- Gradle 8.13 when building without the included wrapper
+- JDK 17 or newer
+- Android SDK with platform 37 (the app targets API 36)
+- The included Gradle wrapper (Gradle 9.9)
+
+### Optional keys
+
+Keep keys out of the checkout, in `~/.gradle/gradle.properties`:
+
+```properties
+# TMDB API Read Access Token (v4): localized titles, synopses and trailers.
+tmdbReadToken=...
+# OpenSubtitles.com API consumer key: online subtitle search.
+openSubtitlesApiKey=...
+```
+
+Both can also be entered by the viewer in Settings, so a build without them still works: titles
+fall back to the bundled TMDB data and subtitles to manual import. Never commit either value.
+
+The AniList, MyAnimeList, Simkl and Discord client IDs in the source belong to Valime's own
+registrations. They are public identifiers, not secrets (every login uses a flow without a client
+secret), but a fork should register its own and replace them.
 
 ### Build
 
 ```bash
-./gradlew assembleDebug
-```
-
-On Windows:
-
-```powershell
-gradlew.bat assembleDebug
-```
-
-Online subtitle search is optional. Register a free API consumer at OpenSubtitles.com and provide
-its key outside the checkout, either as `openSubtitlesApiKey=...` in your Gradle user properties
-(`~/.gradle/gradle.properties`) or through the `OPEN_SUBTITLES_API_KEY` environment variable.
-Never commit the key. Viewers sign in once under Settings with their own free OpenSubtitles.com
-account. Their credentials are encrypted in the app's device-private account store and used only
-to renew OpenSubtitles' short-lived API session automatically. Builds without a consumer key still
-support manual SRT, VTT, ASS, SSA, TTML, and XML subtitle import.
-
-The app builds in two product flavors on one codebase — `mobile` and `tv` — and each produces a
-universal APK plus `arm64-v8a` and `armeabi-v7a` variants:
-
-```bash
+./gradlew assembleMobileDebug          # phone/tablet debug build
 ./gradlew assembleMobileRelease assembleTvRelease
+./gradlew testMobileDebugUnitTest
 ```
 
-The in-app updater depends on these six release asset names:
+The app builds in two product flavors — `mobile` and `tv` — and each produces a universal APK plus
+`arm64-v8a` and `armeabi-v7a` splits, named as in the tables above.
 
-- `Anilili.apk`, `Anilili_arm64-v8a.apk`, `Anilili_armeabi-v7a.apk` (phones and tablets)
-- `Anilili_tv.apk`, `Anilili_tv_arm64-v8a.apk`, `Anilili_tv_armeabi-v7a.apk` (TV)
+Release builds are signed with `keystore/valime-release.jks` (gitignored). **Keep a backup of it
+off this machine:** Android refuses an update signed with a different key, so losing it strands
+every existing install.
 
-The underscore before the ABI is intentional. It keeps the universal phone APK first in GitHub's
-asset ordering so older app versions do not accidentally download an incompatible build. **Upload
-the phone assets before the TV ones:** the GitHub API returns assets in upload order, and updaters
-from 0.1.33–0.1.55 take the first name containing their ABI, which would otherwise match a `_tv`
-asset. From 0.1.56 the updater filters by form factor first and only falls back to the phone
-family when a release has no TV assets.
+### Generated assets
 
-### Publishing an update (every version bump)
+| Command | What it regenerates |
+| --- | --- |
+| `python3 scripts/generate_brand_art.py` | Launcher icons for every accent, themed icon, header wordmark, TV banner, `valime-logo.png` |
+| `python3 scripts/discord_presence_assets.py` | Discord Rich Presence art in `design/discord-presence/` |
+| `python3 scripts/tmdb_titles_build.py` | Bundled TMDB titles and synopses (`app/src/main/assets/tmdb-*.json`) |
 
-The source repository is not an APK update channel: its release page carries a Discord link and no
-APK assets, and nothing from this checkout is pushed there. APKs live on separate release hosts;
-their account names, URLs, and credentials stay in the private release runbook outside this
-checkout.
-
-The app reads a **signed manifest file** first and falls back to the **Nostr relays** that carry
-the same event. Both must be updated together or installs sit on the previous version.
-
-1. Bump `appVersionCode` and `appVersionName` in `app/build.gradle.kts`, and commit.
-   `appVersionCode` is the internal build number and goes up by one for **every** published
-   build, a rebuild included; see "Rebuilds between releases" below.
-2. Test, lint and build both flavors:
-
-   ```bash
-   gradle :app:testMobileReleaseUnitTest :app:testTvReleaseUnitTest           :app:lintVitalMobileRelease :app:lintVitalTvRelease           :app:assembleMobileRelease :app:assembleTvRelease
-   ```
-
-   Confirm `app/build/outputs/mapping-archive/` gained a mapping whose sha matches `HEAD`. Those
-   files are the only way to read a crash report from a shipped build and **cannot be regenerated**
-   — a later build produces a different mapping. Keep them.
-
-3. Upload the six APKs to the primary APK release and its mirror, replacing that release's
-   `changelog.txt` asset with the version's release notes (one file, the same name every push —
-   it is the only release notes the page shows), then
-4. Publish the signed manifest with `scripts/nostr_update.py publish`, pointing `--apk-url` and
-   `--tv-apk-url` at the primary host's `latest/` URLs, keeping the mirror URLs as fallbacks, and
-   passing `--write-event` and `--version-code` (the build's `appVersionCode`). Without
-   `--version-code` the app compares version names only, and a rebuild reaches nobody.
-5. Upload that written event as `latest/update.json` so the app can read it in one request instead
-   of scanning relays.
-
-   `--apk-url` must stay the **phone** build: installs published before the flavor split read only
-   that field. The TV URL rides in a `variants` object that older apps ignore. The script warns if
-   you omit `--tv-apk-url`, which would send Android TV devices the phone build.
-
-6. Verify with `scripts/nostr_update.py fetch`, and by fetching `latest/update.json` directly.
-
-#### Rebuilds between releases
-
-To ship fixes without a new version, keep `appVersionName`, raise `appVersionCode` by one, and
-publish exactly as above. Installs that already have that version are offered the rebuild
-quietly: no pop-up, but Settings → Check for updates shows "Build N of vX is ready" and
-installs it. A newer version name still pops up as always. Installs on build 81 or earlier
-compare names only and cannot see rebuilds; build 82 is the first that can.
-
-Steps 3 and 5 name hosts and need credentials, so the commands and URLs live in the private
-release runbook outside this checkout rather than in a file that could be published.
-
-**Signing keys are irreplaceable.** `keystore/anilili-release.jks` signs every APK; Android refuses
-an update signed with a different key, so losing it strands every existing install permanently.
-`nostr-update-key.properties` signs the manifest, and the shipped apps only accept its pubkey. Both
-are gitignored, which also means nothing restores them if the working tree is lost — keep the
-backup off this machine.
+The wordmark uses [Nunito](https://github.com/googlefonts/nunito) (SIL Open Font License), kept in
+`scripts/fonts/` with its licence.
 
 ### Project map
 
 | Path | Purpose |
 | --- | --- |
-| `app/src/main/java/com/miruronative/data` | Models, provider catalog, storage, and sync |
-| `app/src/main/java/com/miruronative/data/remote` | AniList, MAL, Miruro, and provider clients |
-| `app/src/main/java/com/miruronative/ui` | Compose screens and player UI |
-| `showcase/mobile` and `showcase/tv` | Optimized screenshots used in this README |
+| `app/src/main/java/com/ptkdrake/valime/data` | Models, provider catalog, storage and sync |
+| `app/src/main/java/com/ptkdrake/valime/data/remote` | AniList, MAL, TMDB and provider clients |
+| `app/src/main/java/com/ptkdrake/valime/ui` | Compose screens and player UI |
+| `app/src/main/res/values-*` | Translations (`values-es`, `values-vi`) |
+| `scripts/` | Asset and data generators |
+| `showcase/mobile` | Screenshots used in this README |
 | `docs/` | GitHub Pages website and protocol notes |
-| `docs/PIPE_PROTOCOL.md` | Miruro pipe protocol documentation |
 
 </details>
 
+## Credits
+
+- Valime started as a fork of **Anilili** by sanilili, released under MIT No Attribution.
+- Anime metadata comes from [AniList](https://anilist.co); season and episode mapping from
+  [sanilili/media-index](https://github.com/sanilili/media-index).
+- Localized titles, synopses and trailers come from [TMDB](https://www.themoviedb.org).
+  *This product uses the TMDB API but is not endorsed or certified by TMDB.*
+
 ## Disclaimer
 
-Anilili is a personal and educational project. It is not affiliated with AniList,
-MyAnimeList, or any streaming provider. The app hosts no video content; streams are resolved
-from third-party providers at playback time. Availability and legality can vary by region, and
-users are responsible for following the laws and terms that apply to them.
+Valime is a personal and educational project. It is not affiliated with Anilili, AniList,
+MyAnimeList, Simkl, TMDB, Discord or any streaming provider. The app hosts no video content;
+streams are resolved from third-party providers at playback time. Availability and legality vary
+by region, and users are responsible for following the laws and terms that apply to them.
+
+## License
+
+[MIT No Attribution](LICENSE).
