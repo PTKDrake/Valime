@@ -29,12 +29,12 @@ from PIL import Image, ImageChops, ImageDraw
 SIZE = 1024
 INVITE_SIZE = (1024, 576)
 
-# The app's own Midnight palette (app/src/main/java/com/anilili/ui/theme/Midnight.kt), so the badge
-# belongs to the same app as the screen it was paused from.
-PANEL = (11, 8, 16)  # Midnight.Bg/Panel #0B0810
-HOVER = (21, 16, 29)  # Midnight.Hover #15101D
-PURPLE = (167, 139, 250)  # Midnight.Purple2 #A78BFA
-TEXT = (247, 245, 250)  # Midnight.Text #F7F5FA
+# Valime's brand colours (scripts/generate_brand_art.py), so the paused badge reads as the same
+# mark as the playing one.
+PANEL = (17, 17, 21)  # the icon's background #111115
+HOVER = (24, 22, 28)
+PURPLE = (225, 29, 72)  # the V's rose #E11D48 (name kept: it is the rim colour)
+TEXT = (245, 243, 240)  # the wordmark's off-white #F5F3F0
 
 # Drawn at 4x and downsampled. Pillow's shape drawing has no antialiasing of its own, so a circle
 # drawn at final size comes out visibly stepped — supersampling is what makes the edge clean.
@@ -85,84 +85,34 @@ def draw_paused(size: int = SIZE) -> Image.Image:
     return image.resize((size, size), Image.LANCZOS)
 
 
-LOGO = Path("anilili-logo.png")
-WORDMARK = Path("app/src/main/res/drawable-nodpi/anilili_header_wordmark.png")
+import importlib.util
 
-# The mark peaks around 198 luminance and its surround sits at 0-1. Feathering between a floor that
-# swallows the near-black noise and a ceiling below the mark keeps the anti-aliased edge clean when
-# the cover needs a cutout. Flooding only from the corners preserves the black face/play triangle.
-LOGO_ALPHA_FLOOR = 14
-LOGO_ALPHA_CEILING = 110
+_spec = importlib.util.spec_from_file_location("brand", Path(__file__).with_name("generate_brand_art.py"))
+brand = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(brand)
 
-
-def _draw_mark(size: int) -> Image.Image:
-    """Closely crops the mark while preserving its internal black negative space."""
-    source = Image.open(LOGO).convert("RGBA")
-    luminance = source.convert("L")
-    width, height = source.size
-
-    flood = luminance.copy()
-    for corner in ((0, 0), (width - 1, 0), (0, height - 1), (width - 1, height - 1)):
-        ImageDraw.floodfill(flood, corner, 255, thresh=LOGO_ALPHA_CEILING)
-    outside = flood.point(lambda level: 255 if level == 255 else 0)
-
-    lum, out = luminance.load(), outside.load()
-    cut = source.copy()
-    pixels = cut.load()
-    span = LOGO_ALPHA_CEILING - LOGO_ALPHA_FLOOR
-    for y in range(height):
-        for x in range(width):
-            if not out[x, y]:
-                continue
-            red, green, blue, _ = pixels[x, y]
-            level = lum[x, y]
-            alpha = 0 if level <= LOGO_ALPHA_FLOOR else int(
-                (level - LOGO_ALPHA_FLOOR) / span * 255
-            )
-            pixels[x, y] = (red, green, blue, max(0, min(255, alpha)))
-
-    cut = cut.crop(cut.getbbox())
-
-    # Square the close crop with a little air so Discord's circular badge mask never clips the
-    # outer hair/swoosh tips.
-    side = int(max(cut.size) * 1.06)
-    canvas = Image.new("RGBA", (side, side), (0, 0, 0, 0))
-    canvas.paste(cut, ((side - cut.size[0]) // 2, (side - cut.size[1]) // 2))
-    return canvas.resize((size, size), Image.LANCZOS)
+# How much of the badge's circle the mark's own circle fills.
+MARK_FILL = 0.84
 
 
 def draw_icon(size: int = SIZE) -> Image.Image:
-    """The app's closely cropped mark on the requested solid black square."""
-    image = Image.new("RGBA", (size, size), (0, 0, 0, 255))
-    image.alpha_composite(_draw_mark(size))
-    return image.convert("RGB")
+    """The launcher mark, cropped so it fills Discord's circular badge.
 
-
-def _contain(source: Image.Image, bounds: tuple[int, int]) -> Image.Image:
-    """Scales an image into bounds without changing its aspect ratio."""
-    image = source.copy()
-    image.thumbnail(bounds, Image.LANCZOS)
-    return image
+    Drawn by generate_brand_art.py rather than cut out of a PNG, so the badge is the launcher icon
+    exactly, star and all, just closer in.
+    """
+    whole = 2048
+    art = brand.icon(whole, brand.BRAND)
+    reach = brand.SAFE_RADIUS * whole / 1024  # the mark's radius on this canvas
+    side = round(2 * reach / MARK_FILL)
+    cut = (whole - side) // 2
+    return art.crop((cut, cut, cut + side, cut + side)).resize((size, size), Image.LANCZOS)
 
 
 def draw_invite() -> Image.Image:
-    """The 16:9 image shown above Discord Rich Presence chat invites.
-
-    The exact checked-in icon and wordmark are composited rather than redrawn. Nothing competes
-    with them: the background is solid black, with no glow, gradient, vignette or decoration.
-    """
-    _, height = INVITE_SIZE
-    image = Image.new("RGBA", INVITE_SIZE, (0, 0, 0, 255))
-
-    icon = _draw_mark(430)
-    image.alpha_composite(icon, (35, (height - icon.height) // 2))
-
-    wordmark = _contain(Image.open(WORDMARK).convert("RGBA"), (500, 150))
-    wordmark_x = 474 + (500 - wordmark.width) // 2
-    wordmark_y = (height - wordmark.height) // 2
-    image.alpha_composite(wordmark, (wordmark_x, wordmark_y))
-
-    return image.convert("RGB")
+    """The 16:9 image shown above Discord Rich Presence chat invites: the mark beside the
+    wordmark, the same lockup as the Android TV banner."""
+    return brand.lockup(*INVITE_SIZE)
 
 
 ASSETS = {
@@ -194,10 +144,9 @@ def main() -> None:
         if path.exists():
             with Image.open(path) as existing:
                 comparable = existing.convert(image.mode)
-                unchanged = comparable.size == image.size and ImageChops.difference(
-                    comparable,
-                    image,
-                ).getbbox() is None
+                # Byte for byte: ImageChops.difference(...).getbbox() looks only at the alpha band
+                # of an RGBA image, so a recoloured badge on the same disc read as "unchanged".
+                unchanged = comparable.size == image.size and comparable.tobytes() == image.tobytes()
         if not unchanged:
             image.save(path, "PNG")
         width, height = image.size
