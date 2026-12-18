@@ -615,7 +615,7 @@ def anizip_broadcast_dates(anilist_id: int) -> list[str | None]:
         response = requests.get(
             ANIZIP_API,
             params={"anilist_id": anilist_id},
-            headers={"User-Agent": "anilili-media-index/1.0"},
+            headers={"User-Agent": "valime-media-index/1.0"},
             timeout=30,
         )
         if response.status_code != 200:
@@ -865,11 +865,11 @@ def cmd_catalog(args: argparse.Namespace) -> int:
         {
             "Accept": "application/json",
             "Content-Type": "application/json",
-            "User-Agent": "Anilili-konoha-build (AniList client 45552)",
+            "User-Agent": "Valime-konoha-build (AniList client 60594)",
             # AniList refuses a request carrying neither a Referer nor an Authorization header,
             # and does it with a "temporarily disabled" 403 that reads like an outage. The value
             # is not inspected — see the same header in AniListClient.kt.
-            "Referer": "android-app://com.miruronative",
+            "Referer": "android-app://com.ptkdrake.valime",
         }
     )
     anilist = AniList(session, args.min_interval)
@@ -1665,7 +1665,7 @@ def cmd_anizip(args: argparse.Namespace) -> int:
 
     print(f"{len(targets)} titles to fetch (one at a time, {ANIZIP_MIN_INTERVAL}s apart)", flush=True)
     session = requests.Session()
-    session.headers["User-Agent"] = "anilili-media-index/1.0"
+    session.headers["User-Agent"] = "valime-media-index/1.0"
     # The same TMDB series id emit writes: the episode resolver's own answer first, the Fribb
     # mapping second. Never the bundled id-map, whose TMDB ids are known to be wrong.
     try:
@@ -1888,9 +1888,9 @@ def cmd_schedule(args: argparse.Namespace) -> int:
         {
             "Accept": "application/json",
             "Content-Type": "application/json",
-            "User-Agent": "Anilili-konoha-build (AniList client 45552)",
+            "User-Agent": "Valime-konoha-build (AniList client 60594)",
             # Same reason as the catalog walk: no Referer earns a 403 that reads like an outage.
-            "Referer": "android-app://com.miruronative",
+            "Referer": "android-app://com.ptkdrake.valime",
         }
     )
     anilist = AniList(session, args.min_interval)
