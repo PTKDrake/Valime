@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title_languages_setting">Mostrar también títulos en</string>
+    <string name="title_languages_description">Nombres bajo el título en la página de un anime. El título principal sigue el idioma de la app.</string>
+    <string name="title_languages_off">Desactivado</string>
+    <string name="title_languages_clear">Quitar todos</string>
+    <string name="title_languages_helper">Elige los que quieras. Romaji, inglés y japonés vienen de AniList; los demás son traducciones de TMDB y necesitan una clave de TMDB. Un nombre ya mostrado no se repite, y un idioma sin traducción para esa serie se omite.</string>
+    <string name="title_language_romaji">Romaji</string>
+</resources>

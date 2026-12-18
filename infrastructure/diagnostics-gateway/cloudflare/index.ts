@@ -148,8 +148,8 @@ function runtimeHeaders(now = Date.now()): HeadersInit {
   startedAt ??= now;
   const ageMs = Math.max(0, now - startedAt);
   return {
-    "X-Anilili-Cold-Start": String(ageMs < 120_000),
-    "X-Anilili-Instance-Age": String(Math.floor(ageMs / 1_000)),
+    "X-Valime-Cold-Start": String(ageMs < 120_000),
+    "X-Valime-Instance-Age": String(Math.floor(ageMs / 1_000)),
   };
 }
 
@@ -169,6 +169,12 @@ async function uploadReport(request: Request, env: Env): Promise<Response> {
   if (!(request.headers.get("Content-Type") ?? "").toLowerCase().startsWith("multipart/form-data;")) {
     throw new HttpError(400, "Diagnostic report must use multipart form data");
   }
+
+  // Counted before the body is read or storage is asked anything: parsing up to the multipart cap
+  // and a signed LIST against the report store are the expensive parts, and an anonymous client
+  // should not get them for free. A retry of a report that already landed is counted too, which the
+  // per-hour allowance absorbs.
+  await reserveUpload(request, env);
 
   const form = await request.formData();
   const reportId = metadataField(form, "report_id");
@@ -201,7 +207,6 @@ async function uploadReport(request: Request, env: Env): Promise<Response> {
     );
   }
 
-  await reserveUpload(request, env);
   const usage = await dailyUsage(env);
   const receivedBytes = reportValue.size + (screenshot?.size ?? 0);
   if (usage.reports >= MAX_REPORTS_PER_DAY || usage.bytes + receivedBytes > MAX_BYTES_PER_DAY) {

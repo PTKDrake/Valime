@@ -198,7 +198,7 @@ jobs:
 
       # jsDelivr caches a branch reference for up to twelve hours and does not watch for pushes, so
       # without this the commit above reaches no device until the cache expires on its own.
-      # Two spellings of this repo, not one. It was renamed from `anilili-metadata` on 2026-09-21;
+      # Two spellings of this repo, not one. It was renamed from `valime-metadata` on 2026-09-21;
       # GitHub redirects the old name and jsDelivr follows it, so builds released before the rename
       # still read this tree. But jsDelivr keys its cache on the URL, so the old name is a
       # *separate* set of cached objects that purging the current name does not touch. Purge only
@@ -207,7 +207,7 @@ jobs:
       - name: Purge jsDelivr
         if: steps.commit.outputs.changed == 'true'
         run: |
-          for repo in "${{ github.repository }}" DATA_OWNER/anilili-metadata; do
+          for repo in "${{ github.repository }}" DATA_OWNER/valime-metadata; do
             # recs/ sorts after anime/, so the capped diff below never reaches it either.
             for path in dub-index.json filler-index.json dub-episodes.json backdrops.json index.json id-map.json airing.json stats.json sync-status.json \
                 recs/neighbours-v1.tsv.gz; do

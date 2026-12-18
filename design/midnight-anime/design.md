@@ -1,4 +1,4 @@
-# Anilili Design System — Midnight Anime
+# Valime Design System — Midnight Anime
 
 **Status:** Proposed UI direction 02  
 **Theme:** Midnight Anime  
@@ -10,7 +10,7 @@
 
 ## 1. Design intent
 
-Anilili should feel like a **premium anime streaming product**, not a generic dark-mode utility app with anime content placed inside it.
+Valime should feel like a **premium anime streaming product**, not a generic dark-mode utility app with anime content placed inside it.
 
 The visual system is intentionally restrained. The anime artwork provides richness and emotion; the UI provides structure, clarity, and interaction.
 
@@ -684,7 +684,7 @@ Optional radio control also reflects selection.
 9px inset from top/bottom
 ```
 
-This rail is one of the primary Anilili identity elements.
+This rail is one of the primary Valime identity elements.
 
 ## Avoid
 
@@ -1164,7 +1164,7 @@ left: 48px
 padding: 18px 20px
 ```
 
-This creates a recognizable TV-specific Anilili language without relying on a glowing rounded card.
+This creates a recognizable TV-specific Valime language without relying on a glowing rounded card.
 
 ---
 
@@ -1936,7 +1936,7 @@ the side it actually has.
 
 # 50. Final visual target
 
-Anilili should feel like this:
+Valime should feel like this:
 
 ```text
 90%  black / neutral structure
@@ -1950,7 +1950,7 @@ The intended impression is:
 
 > **quiet interface, rich content, unmistakable purple interaction language.**
 
-The user should remember the anime first and the interface second, while still recognizing the interface as distinctly Anilili.
+The user should remember the anime first and the interface second, while still recognizing the interface as distinctly Valime.
 
 ---
 

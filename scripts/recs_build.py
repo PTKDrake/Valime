@@ -1,6 +1,6 @@
 """Build the title-to-title neighbour graph the app's recommendation engine reads.
 
-The app recommends on the device (`com.anilili.data.recs.TasteEngine`): it adds up the neighbours
+The app recommends on the device (`com.ptkdrake.valime.data.recs.TasteEngine`): it adds up the neighbours
 of everything the viewer liked. This script is the expensive half — deciding, once a day and for
 the whole catalogue, which titles neighbour which — and publishes the answer as one compact file:
 
@@ -50,7 +50,7 @@ from konoha_build import CATALOG_FILE, MIN_INTERVAL, WORK, AniList
 
 DEEP_FILE = WORK / "recs-deep.json"
 OUTPUT_NAME = "recs/neighbours-v1.tsv.gz"
-HEADER = "#anilili-neighbours"
+HEADER = "#valime-neighbours"
 FORMAT_VERSION = 1
 
 # What the catalogue query asks for (`recommendations(perPage: 10)` in konoha_build.CATALOG_QUERY).
@@ -198,9 +198,9 @@ def cmd_fetch(args: argparse.Namespace) -> int:
         {
             "Accept": "application/json",
             "Content-Type": "application/json",
-            "User-Agent": "Anilili-konoha-build (AniList client 45552)",
+            "User-Agent": "Valime-konoha-build (AniList client 60594)",
             # See cmd_catalog: no Referer and no Authorization is a "temporarily disabled" 403.
-            "Referer": "android-app://com.miruronative",
+            "Referer": "android-app://com.ptkdrake.valime",
         }
     )
     anilist = AniList(session, args.min_interval)

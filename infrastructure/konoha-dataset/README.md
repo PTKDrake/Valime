@@ -11,10 +11,10 @@ no parser work. Anything that consumed Konoha consumes this.
 The repo is `DATA_OWNER/media-index`, and `refresh.yml` here belongs in *that* repo's
 `.github/workflows/`, not in this one's.
 
-It was named `anilili-metadata` until 2026-09-21. The rename is safe because GitHub redirects the
+It was named `valime-metadata` until 2026-09-21. The rename is safe because GitHub redirects the
 old name and jsDelivr follows the redirect, so builds with the old name compiled into `DATA_BASE`
 keep reading the same tree — but it leaves two standing rules. **Never re-create
-`anilili-metadata` under `DATA_OWNER`**, which would drop the redirect and blank metadata on
+`valime-metadata` under `DATA_OWNER`**, which would drop the redirect and blank metadata on
 every pre-0.1.80 install. And purge **both** spellings: jsDelivr's cache key is the URL, so the old
 name is a separate set of cached objects. `refresh.yml` and `scripts/publish_dub_index.py` both
 already loop over the pair.
@@ -37,7 +37,7 @@ This directory is not the dataset repo. It holds the pieces that go *into* it.
    scripts/.venv/Scripts/python.exe scripts/konoha_build.py episodes
    scripts/.venv/Scripts/python.exe scripts/konoha_build.py emit --out build/konoha/data
    scripts/.venv/Scripts/python.exe scripts/konoha_publish.py \
-     --repo <owner>/<name> --checkout ../anilili-konoha --message "Initial dataset"
+     --repo <owner>/<name> --checkout ../valime-konoha --message "Initial dataset"
    ```
 
 5. Point the app at it: `DATA_BASE` in `KonohaClient.kt`.

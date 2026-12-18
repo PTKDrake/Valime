@@ -425,8 +425,8 @@ means the pipe traffic itself can stay on OkHttp and `PipeClient` as-is.
 plus `data/remote/GeckoClearance.kt`. Cold start, no debugger attached, reproduced on two mirrors:
 
 ```
-GeckoClearance extension registered id=pipe-clearance@anilili
-GeckoClearance port connected name=anilili
+GeckoClearance extension registered id=pipe-clearance@valime
+GeckoClearance port connected name=valime
 GeckoProbe CLEARED in 3689ms            (.bz)   /  3810ms (.to)
 GeckoClearance returned 1 clearance cookie(s)   len=597
 ```
@@ -534,7 +534,7 @@ document opens by listing as missing (§1). A 200 alone would not have shown tha
    `session.webExtensionController.setMessageDelegate(extension, delegate, name)` is what answers a
    content script's `connectNative`. Register only the first and the port is never answered, with no
    error on either side.
-2. **The native-app name must match `^\w+(\.\w+)*$`.** `anilili-pipe` is rejected at runtime because
+2. **The native-app name must match `^\w+(\.\w+)*$`.** `valime-pipe` is rejected at runtime because
    a hyphen is not a word character, and the error appears *inside the content script* — the app
    simply sees a port that never connects.
 3. **`ensureBuiltIn` upgrades by manifest `version`, not by file content.** Editing the extension

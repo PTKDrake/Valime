@@ -47,7 +47,7 @@ STATE = OUT / "dub-index-anifake.json"
 LEGACY = OUT / "dub-index-raw.json"
 
 BASE = "https://miruro.anifake.com/episodes"
-USER_AGENT = "anilili-dub-backfill/1.0"
+USER_AGENT = "valime-dub-backfill/1.0"
 
 
 def load_json(path: pathlib.Path, default):

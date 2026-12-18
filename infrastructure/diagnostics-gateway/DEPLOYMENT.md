@@ -5,7 +5,7 @@
 The production bucket is private:
 
 ```text
-hf://buckets/anilili/anilili-diagnostics
+hf://buckets/valime/valime-diagnostics
 ```
 
 Use an S3 credential restricted to this bucket. A Hugging Face write credential can also read its
@@ -31,7 +31,7 @@ npm run worker:types
 npm test
 npm run typecheck
 npm run deploy:dry-run
-npx wrangler deploy --secrets-file C:\secure\anilili-diagnostics-secrets.json
+npx wrangler deploy --secrets-file C:\secure\valime-diagnostics-secrets.json
 ```
 
 The secrets JSON must never be stored in this repository. Delete it after Wrangler confirms the

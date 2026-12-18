@@ -6,11 +6,11 @@
 -keepattributes *Annotation*, InnerClasses
 -dontnote kotlinx.serialization.**
 -keepclassmembers class **$$serializer { *; }
--keepclasseswithmembers class com.anilili.data.model.** {
+-keepclasseswithmembers class com.ptkdrake.valime.data.model.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
--keep,includedescriptorclasses class com.anilili.data.model.**$$serializer { *; }
--keep class com.anilili.data.model.** { *; }
+-keep,includedescriptorclasses class com.ptkdrake.valime.data.model.**$$serializer { *; }
+-keep class com.ptkdrake.valime.data.model.** { *; }
 
 # OkHttp
 -dontwarn okhttp3.**
@@ -19,7 +19,7 @@
 # secp256k1 (Nostr update-manifest signature check, and TV pairing's key agreement).
 #
 # Two features depend on this rule now: the Schnorr verify below, and `ecdh`/`pubkeyCreate`/
-# `secKeyVerify` in com.anilili.data.pairing. Do not narrow it to the signature path.
+# `secKeyVerify` in com.ptkdrake.valime.data.pairing. Do not narrow it to the signature path.
 #
 # Only the `Secp256k1` facade is referenced from Kotlin; it reaches its JNI backend reflectively,
 # so R8 saw the implementation as unreachable and shrank it away. The facade's static initializer

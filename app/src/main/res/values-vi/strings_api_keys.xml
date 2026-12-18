@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="api_key_kicker">Khoá API</string>
+    <string name="api_key_tmdb_title">TMDB</string>
+    <string name="api_key_tmdb_description">Ảnh tập phim, ảnh nền và tên phim đã dịch</string>
+    <string name="api_key_opensubtitles_title">Khoá API OpenSubtitles</string>
+    <string name="api_key_opensubtitles_description">Cần để tìm phụ đề trong trình phát</string>
+    <string name="api_key_tmdb_help">Tạo tài khoản miễn phí tại themoviedb.org, vào Settings → API và sao chép “API Read Access Token” (chuỗi dài bắt đầu bằng eyJ). Token được kiểm tra với TMDB trước khi lưu và được mã hoá trên thiết bị này.</string>
+    <string name="api_key_opensubtitles_help">Tạo tài khoản miễn phí tại opensubtitles.com, mở trang API consumers, tạo một consumer rồi sao chép API key của nó. Khoá được kiểm tra với OpenSubtitles trước khi lưu và được mã hoá trên thiết bị này. Việc đăng nhập tài khoản vẫn làm riêng.</string>
+    <string name="api_key_build_fallback">Bản build này đã có sẵn một khoá; khoá của bạn sẽ được dùng thay khi đã nhập, và xoá đi sẽ quay về khoá có sẵn.</string>
+    <string name="api_key_tmdb_field">API Read Access Token</string>
+    <string name="api_key_opensubtitles_field">Khoá API</string>
+    <string name="api_key_value_build">Có sẵn</string>
+    <string name="api_key_value_none">Chưa có</string>
+    <string name="api_key_save">Kiểm tra và lưu</string>
+    <string name="api_key_checking">Đang kiểm tra…</string>
+    <string name="api_key_remove">Xoá</string>
+    <string name="api_key_rejected">Dịch vụ từ chối khoá này. Hãy kiểm tra đã sao chép đủ chưa.</string>
+    <string name="api_key_unreachable">Không kết nối được tới dịch vụ để kiểm tra khoá. Hãy thử lại khi có mạng.</string>
+</resources>

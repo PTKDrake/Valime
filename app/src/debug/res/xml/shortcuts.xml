@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug copy of main/res/xml/shortcuts.xml: a shortcut's targetPackage must be the installed
+     applicationId, and debug builds carry the ".debug" suffix. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="share_diagnostics"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/diagnostics_shortcut_short"
+        android:shortcutLongLabel="@string/diagnostics_shortcut_long"
+        android:shortcutDisabledMessage="@string/diagnostics_shortcut_disabled">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.ptkdrake.valime.debug"
+            android:targetClass="com.ptkdrake.valime.diagnostics.ShareDiagnosticsActivity" />
+    </shortcut>
+</shortcuts>

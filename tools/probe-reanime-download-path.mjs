@@ -5,7 +5,7 @@
 //   media playlist (XOR'd?) -> decodeFlixcloudPlaylist
 //   segment (.png/.webp wrapped + XOR masked) -> unwrapFlixcloudSegmentInPlace
 //
-// Mirrors app/src/main/java/com/anilili/playback/FlixcloudPlaylistDataSource.kt exactly, and
+// Mirrors app/src/main/java/com/ptkdrake/valime/playback/FlixcloudPlaylistDataSource.kt exactly, and
 // reports the signed-URL lifetime, which decides whether a 24-minute episode can finish.
 
 import { spawn } from 'node:child_process';

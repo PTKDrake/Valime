@@ -68,8 +68,10 @@ function emptyStat(): SourceProviderStat {
  * why" without anyone downloading a single archive.
  */
 export function summarizeSourceEvents(eventsJsonl: string): SourceHealthRollup | null {
-  const providers: Record<string, SourceProviderStat> = {};
-  const durations: Record<string, number[]> = {};
+  // No prototype: provider names come from uploaded, unauthenticated telemetry, and a name like
+  // "__proto__" would otherwise reach Object.prototype through `??=`.
+  const providers: Record<string, SourceProviderStat> = Object.create(null);
+  const durations: Record<string, number[]> = Object.create(null);
   let resolves = 0;
   let resolved = 0;
   let scanned = 0;
@@ -90,7 +92,7 @@ export function summarizeSourceEvents(eventsJsonl: string): SourceHealthRollup |
 
     resolves += 1;
     const chosen = attributes.chosen;
-    if (chosen && chosen !== "none") {
+    if (chosen && chosen !== "none" && isProviderName(chosen)) {
       resolved += 1;
       const stat = (providers[chosen] ??= emptyStat());
       stat.chosen += 1;
@@ -98,7 +100,7 @@ export function summarizeSourceEvents(eventsJsonl: string): SourceHealthRollup |
     for (const entry of (attributes.outcomes ?? "").split(",")) {
       if (!entry) continue;
       const [provider, outcome, durationText] = entry.split(":");
-      if (!provider || !OUTCOMES.includes(outcome as SourceAttemptOutcome)) continue;
+      if (!provider || !isProviderName(provider) || !OUTCOMES.includes(outcome as SourceAttemptOutcome)) continue;
       const stat = (providers[provider] ??= emptyStat());
       stat.attempts += 1;
       stat[outcome as SourceAttemptOutcome] += 1;
@@ -118,9 +120,18 @@ export function summarizeSourceEvents(eventsJsonl: string): SourceHealthRollup |
   return { resolves, resolved, providers };
 }
 
+/** Provider ids as the app writes them; anything else in an upload is ignored. */
+const PROVIDER_NAME = /^[a-z0-9][a-z0-9_.-]{0,39}$/i;
+
+function isProviderName(name: string): boolean {
+  return PROVIDER_NAME.test(name) && name !== "__proto__" && name !== "constructor" && name !== "prototype";
+}
+
 /** Merges per-report rollups into one account-wide view. */
 export function mergeSourceHealth(rollups: readonly SourceHealthRollup[]): SourceHealthRollup {
-  const providers: Record<string, SourceProviderStat> = {};
+  // No prototype: provider names come from uploaded, unauthenticated telemetry, and a name like
+  // "__proto__" would otherwise reach Object.prototype through `??=`.
+  const providers: Record<string, SourceProviderStat> = Object.create(null);
   let resolves = 0;
   let resolved = 0;
   for (const rollup of rollups) {

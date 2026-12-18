@@ -16,7 +16,7 @@ index and existing remote positives, publishes only to the metadata repository, 
 jsDelivr and verifies the result. It preserves unrelated changes in the live daily workflow.
 
 It writes to one repo (`media-index`) but purges and verifies **both** CDN paths, because that
-repo was called `anilili-metadata` until 2026-09-21 and builds older than 0.1.80 still request
+repo was called `valime-metadata` until 2026-09-21 and builds older than 0.1.80 still request
 that name. Same bytes, reached through GitHub's rename redirect — but jsDelivr caches the two
 URLs separately, so verifying only one leaves half the installed base on a stale index. See
 AGENTS.md, "The metadata dataset".
@@ -24,7 +24,7 @@ No monthly automation has been installed; these commands can be run monthly.
 
 ## Kotlin crawler
 
-Enable `ANILILI_CRAWL=1` and run the `DubIndexCrawler` test explicitly. It fetches AniList
+Enable `VALIME_CRAWL=1` and run the `DubIndexCrawler` test explicitly. It fetches AniList
 Media records in batches of 50, supplying actual English, romaji, native names and MAL IDs.
 If enrichment fails, it falls back to the catalogue seed and records `titleEnriched=false`.
 `app/build/dub-index/dub-index-outcomes.json` records `dub`, `no_dub_observed`, or

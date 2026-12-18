@@ -54,7 +54,7 @@ already ride Nostr (they survive the domain, GitHub and the APK host going away)
 **Storage.** NIP-78 application data: kind `30078` parameterized-replaceable events, one per domain
 (`settings`, `continue`, `positions`, `saved`, `custom-lists`, `search`, `taste`, `credentials`,
 `devices`). Replaceable means relays keep only the newest per domain, so storage never grows.
-- **d-tags are opaque**: `HMAC(key, "anilili/settings")`, so a relay cannot tell what the event is
+- **d-tags are opaque**: `HMAC(key, "valime/settings")`, so a relay cannot tell what the event is
   or that it belongs to this app.
 - **content is NIP-44 v2 encrypted to self** (ECDH of the key with its own pubkey). Relays see a
   pubkey, a size and a timestamp, nothing else.

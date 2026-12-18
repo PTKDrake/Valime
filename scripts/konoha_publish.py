@@ -15,8 +15,8 @@ holds its own copy and goes stale on its own unless it is purged too.
 
 Usage:
     scripts/.venv/Scripts/python.exe scripts/konoha_publish.py \
-      --repo DATA_OWNER/media-index --alias DATA_OWNER/anilili-metadata \
-      --data build/konoha/data --checkout ../anilili-konoha
+      --repo DATA_OWNER/media-index --alias DATA_OWNER/valime-metadata \
+      --data build/konoha/data --checkout ../valime-konoha
 """
 from __future__ import annotations
 

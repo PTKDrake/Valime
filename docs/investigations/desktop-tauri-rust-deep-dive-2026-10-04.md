@@ -43,7 +43,7 @@ than a technical one:
 │  └────────────────────────────────────┘                                     │
 └──────────────────────────────┬──────────────────────────────────────────────┘
                                │ plain Rust API (no Tauri types)
-┌──────────────────────────────▼──── anilili-core (Cargo workspace) ──────────┐
+┌──────────────────────────────▼──── valime-core (Cargo workspace) ──────────┐
 │ net      wreq (impersonation) · hickory DoH · cookie jar · governor limits  │
 │ catalog  Miruro /api/v1 · AniList (cynic GraphQL) · MAL · AniZip · AniSkip  │
 │ provider Provider trait · scraper/lol_html · regex · rquickjs · RustCrypto  │
@@ -56,9 +56,9 @@ than a technical one:
                 │ desktop: linked in              │ Android: UniFFI → Kotlin (§6)
 ```
 
-**Rule that makes the whole plan work:** `anilili-core` never imports `tauri`. It is a library with
+**Rule that makes the whole plan work:** `valime-core` never imports `tauri`. It is a library with
 an async Rust API. Tauri is one consumer, the UniFFI Kotlin bindings are another, and a CLI
-(`anilili-cli`, for probing providers from a terminal) is a third. Each consumer costs almost nothing
+(`valime-cli`, for probing providers from a terminal) is a third. Each consumer costs almost nothing
 once the core exists.
 
 ---
@@ -102,7 +102,7 @@ of WebKit is that interception is weaker (§5).
 - **Multiwebview** (`unstable` feature) for an embed player webview *inside* the main window.
   Still flagged unstable in 2.x, with known resize/positioning bugs. The fallback is a borderless
   owned child window that tracks the player rectangle.
-- **Official plugins**: `single-instance`, `deep-link` (`anilili://` links shared from the phone),
+- **Official plugins**: `single-instance`, `deep-link` (`valime://` links shared from the phone),
   `window-state`, `updater`, `notification`, `global-shortcut`, `opener` (system-browser login),
   `log`.
 
@@ -214,7 +214,7 @@ used for remuxing.
   fixtures captured from the Kotlin implementation.
 - **Upstream client**: the same `wreq` client and cookie jar as the providers, so impersonation
   and clearance carry over to segment fetches.
-- mpv's `stream_cb` API (custom `anilili://` protocol in-process) is tempting, but ffmpeg's HLS
+- mpv's `stream_cb` API (custom `valime://` protocol in-process) is tempting, but ffmpeg's HLS
   demuxer opens segments through its own IO, not through the callback. So it doesn't remove the
   proxy for HLS. Skip it.
 
@@ -341,7 +341,7 @@ assertions; the fixtures become `insta` snapshot inputs and only the assertions 
 | Settings | serde struct ↔ SQLite row, change events | Avoid the Android "re-applies on every write" trap: diff before applying. |
 | Backup/restore | **Same JSON format as Android** | Users can move a library phone → PC → phone. |
 | AniList / MAL | `cynic` (typed GraphQL from schema), `oauth2` crate with PKCE | Loopback redirect; tokens in the OS keychain (`keyring` crate: Credential Manager / Keychain). |
-| Update channel | `nostr-sdk` 0.44 verifies the **same pubkey** event; payload points to assets on the HF mirror; `tauri-plugin-updater` verifies minisign and installs | Reuses existing infrastructure. Desktop keeps a separate minisign key in `anilili-private/`, alongside the existing keys. |
+| Update channel | `nostr-sdk` 0.44 verifies the **same pubkey** event; payload points to assets on the HF mirror; `tauri-plugin-updater` verifies minisign and installs | Reuses existing infrastructure. Desktop keeps a separate minisign key in `valime-private/`, alongside the existing keys. |
 | Announcements | `nostr-sdk` subscription | Same channel as Android. |
 | Discord presence | `discord-rich-presence` over local IPC | No Social SDK gate on desktop. |
 | Chromecast | **`oxicast`** (async CASTV2, mDNS discovery, built-in file server) | Desktop gains Cast, which the September study marked ❌. The receiver still fetches URLs itself, so the same edge-proxy constraint applies. |
@@ -426,7 +426,7 @@ release-free provider fixes.
 
 ## 12. Decision update (same day): desktop is a separate product
 
-The user ruled that **Anilili Desktop is a separate entity**. Writing providers twice (Kotlin for
+The user ruled that **Valime Desktop is a separate entity**. Writing providers twice (Kotlin for
 Android, Rust for desktop) is accepted, and Tauri 3 is acceptable even though it is new. What
 changes as a result:
 
@@ -446,15 +446,15 @@ changes as a result:
   versions and keep runtime-specific code in `platform/`. Revisit CEF if it gains OSR or
   transparent compositing.
 - **Compatible at the edges, independent inside.** The desktop shares *contracts*, not code, with
-  Android: backup JSON format, pairing protocol, `anilili://` deep links, AniList/MAL as the sync
+  Android: backup JSON format, pairing protocol, `valime://` deep links, AniList/MAL as the sync
   source of truth, and a separate error-code namespace.
 - **Keeping two implementations in step cheaply:**
   - a **shared, language-neutral fixture corpus** (recorded provider HTML/JSON plus expected
     results) that both test suites read;
   - a **port ledger** script that lists Android commits touching `data/remote/` since the last
     desktop sync.
-- **Separate repo** (`anilili-desktop`, local-only like this one) with its own AGENTS.md, keys
-  (minisign updater key, its own Nostr manifest `d` tag) and backups in `anilili-private/`.
+- **Separate repo** (`valime-desktop`, local-only like this one) with its own AGENTS.md, keys
+  (minisign updater key, its own Nostr manifest `d` tag) and backups in `valime-private/`.
 
 The Phase 1 spike's gate 4 (UniFFI on Android) becomes: **one provider built as a wasm component,
 loaded by the host, then replaced by a newer signed module at runtime.**
@@ -468,7 +468,7 @@ one-person project. It's a Go backend (`internal/`, ~50 packages) with a React w
 desktop client called **Denshi**: Electron 42 bundling the Go server.
 
 **Licence: GPL-3.0. We can read it and learn from its designs, but no code, types or files may be
-copied into Anilili Desktop**, which is closed source. Its `onlinestream-provider.d.ts` counts as
+copied into Valime Desktop**, which is closed source. Its `onlinestream-provider.d.ts` counts as
 code too. A shallow clone for reading sits in the temp folder, outside this repo.
 
 ### The most important lesson: they left Tauri for Electron, because of the player

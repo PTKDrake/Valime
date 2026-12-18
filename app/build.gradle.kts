@@ -1,9 +1,9 @@
-import com.android.build.OutputFile
+import com.android.build.api.variant.FilterConfiguration
+import com.android.build.api.variant.impl.VariantOutputImpl
 import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.androidx.baselineprofile)
@@ -32,12 +32,18 @@ val keystoreProperties = Properties().apply {
 }
 
 android {
-    namespace = "com.anilili"
-    compileSdk = 36
-    buildToolsVersion = "35.0.1"
+    namespace = "com.ptkdrake.valime"
+    // 37 because OkHttp 5.5 is built against it; targetSdk stays 36, so runtime behaviour is unchanged.
+    compileSdk = 37
+
+    // Lists the values-xx translations to Android 13+, so the system's per-app language screen
+    // offers them; Settings › App › Language overrides it inside the app.
+    androidResources {
+        generateLocaleConfig = true
+    }
 
     defaultConfig {
-        applicationId = "com.miruronative"
+        applicationId = "com.ptkdrake.valime"
         // Fire OS 5 devices (including the 1st/2nd-gen Fire TV Sticks) report API 22.
         minSdk = 22
         targetSdk = 36
@@ -51,6 +57,11 @@ android {
         // Same rule as above: private Gradle user properties or TMDB_READ_TOKEN, never this repo.
         // Absent, the app simply keeps whatever episode art Konoha supplied.
         buildConfigField("String", "TMDB_READ_TOKEN", "\"$tmdbReadToken\"")
+        // Valime runs no update channel or usage counter of its own yet. The ones inherited from
+        // Valime belong to its author: the update check would offer their APKs (another app id,
+        // another signing key) and the ping would count Valime installs on their server.
+        buildConfigField("boolean", "UPDATE_CHECKS_ENABLED", "false")
+        buildConfigField("boolean", "USAGE_PING_ENABLED", "false")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -130,9 +141,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
     buildFeatures {
         compose = true
         buildConfig = true
@@ -158,27 +166,32 @@ android {
             isUniversalApk = true
         }
     }
+}
 
-    applicationVariants.all {
-        outputs.all {
-            val output = this as com.android.build.gradle.internal.api.BaseVariantOutputImpl
-            val abi = output.getFilter(OutputFile.ABI)
-            val buildTypeSuffix = if (buildType.name == "release") "" else "-${buildType.name}"
-            // Updaters in v0.1.32 and earlier install the release's first .apk asset, and
-            // GitHub orders assets by name: '.' sorts before '_', so "Anilili.apk" (universal,
-            // runs on every ABI) must precede "Anilili_<abi>.apk". Never name splits with '-';
-            // '-' sorts before '.' and legacy TVs would fetch an incompatible split.
-            //
-            // The mobile flavor keeps the historical names exactly, because every install out
-            // there is already looking for them. TV assets take an extra "_tv" segment, which
-            // sorts after all of the mobile names, so a legacy updater still lands on the
-            // universal mobile APK rather than a build meant for a different form factor.
-            val formSuffix = if (flavorName == "tv") "_tv" else ""
-            output.outputFileName = if (abi == null) {
-                "Anilili$buildTypeSuffix$formSuffix.apk"
-            } else {
-                "Anilili$buildTypeSuffix${formSuffix}_$abi.apk"
-            }
+androidComponents {
+    onVariants { variant ->
+        val buildTypeSuffix = if (variant.buildType == "release") "" else "-${variant.buildType}"
+        // Updaters in v0.1.32 and earlier install the release's first .apk asset, and
+        // GitHub orders assets by name: '.' sorts before '_', so "Valime.apk" (universal,
+        // runs on every ABI) must precede "Valime_<abi>.apk". Never name splits with '-';
+        // '-' sorts before '.' and legacy TVs would fetch an incompatible split.
+        //
+        // The mobile flavor keeps the historical names exactly, because every install out
+        // there is already looking for them. TV assets take an extra "_tv" segment, which
+        // sorts after all of the mobile names, so a legacy updater still lands on the
+        // universal mobile APK rather than a build meant for a different form factor.
+        val formSuffix = if (variant.flavorName == "tv") "_tv" else ""
+        variant.outputs.forEach { output ->
+            val abi = output.filters
+                .firstOrNull { it.filterType == FilterConfiguration.FilterType.ABI }
+                ?.identifier
+            (output as VariantOutputImpl).outputFileName.set(
+                if (abi == null) {
+                    "Valime$buildTypeSuffix$formSuffix.apk"
+                } else {
+                    "Valime$buildTypeSuffix${formSuffix}_$abi.apk"
+                },
+            )
         }
     }
 }
@@ -211,27 +224,42 @@ listOf("mobile", "tv").forEach { flavor ->
         .configureEach { finalizedBy(archiveTask) }
 }
 
-// The parity corpus: cases the desktop app (../anilili-desktop) and this one must answer
+// The parity corpus: cases the desktop app (../valime-desktop) and this one must answer
 // identically, kept there as plain JSON. A committed copy lives in the unit-test resources so the
 // tests never depend on the sibling checkout; when the sibling is there, every build refreshes the
 // copy first, so a case added on the desktop side runs here on the next test run and shows up in
 // `git status` to be committed alongside whatever made it pass. The search walks up from the root
 // because an agent's git worktree (.claude/worktrees/<name>) is not itself next to the sibling.
-val parityCorpus: File? = generateSequence(rootProject.projectDir.parentFile) { it.parentFile }
-    .map { File(it, "anilili-desktop/fixtures/parity") }
-    .firstOrNull { it.isDirectory }
+val parityCorpusCandidates: List<File> = generateSequence(rootProject.projectDir.parentFile) { it.parentFile }
+    .map { File(it, "valime-desktop/fixtures/parity") }
+    .toList()
 val syncParityCorpus = tasks.register<Sync>("syncParityCorpus") {
-    description = "Refreshes src/test/resources/parity from ../anilili-desktop/fixtures/parity."
-    onlyIf("the desktop checkout is next to this one") { parityCorpus != null }
-    parityCorpus?.let { from(it) }
+    description = "Refreshes src/test/resources/parity from ../valime-desktop/fixtures/parity."
+    // Plain File values only: a lambda that read a build-script property captured the script
+    // itself, which the configuration cache cannot serialize. Resolved at execution time so a
+    // desktop checkout that appears later is still picked up.
+    val candidates = parityCorpusCandidates
+    onlyIf("the desktop checkout is next to this one") { candidates.any(File::isDirectory) }
+    from(candidates.filter(File::isDirectory))
     into(layout.projectDirectory.dir("src/test/resources/parity"))
 }
 // preBuild rather than the test-resource tasks: everything that reads src/test (resource
 // processing, the lint models) runs after it, so Gradle never sees a reader racing the write.
 tasks.named("preBuild") { dependsOn(syncParityCorpus) }
 
+// OkHttp 5 resolves to its Android artifact, which reads the public-suffix list from APK assets
+// through an app Context. Plain JVM unit tests have neither, and DnsOverHttps fails on its first
+// lookup ("Unable to load PublicSuffixDatabase.list"), so the unit-test classpaths take the JVM
+// artifact, which carries the same list as a classpath resource.
+configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configureEach {
+    resolutionStrategy.dependencySubstitution {
+        substitute(module("com.squareup.okhttp3:okhttp-android"))
+            .using(module("com.squareup.okhttp3:okhttp-jvm:${libs.versions.okhttp.get()}"))
+    }
+}
+
 dependencies {
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.3")
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -269,7 +297,7 @@ dependencies {
     // pipe ran on that engine: 147 asked for lifecycle 2.10 / core 1.17, and that uplift changes
     // Compose's stickyHeader signature out from under IndexedSettingsContent.kt. The engine is
     // gone (see OkHttpPipe) but the Compose problem is not, so raising this still costs that fix.
-    implementation("androidx.lifecycle:lifecycle-process:2.8.7")
+    implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.webkit)
     implementation(libs.androidx.fragment.ktx)
 
@@ -294,8 +322,8 @@ dependencies {
     // A real org.json on the unit-test classpath. The one in android.jar is a stub whose methods
     // return null under `returnDefaultValues`, so anything that builds a JSONObject — the Discord
     // presence payload — could be executed in a test but never asserted against.
-    testImplementation("org.json:json:20240303")
-    androidTestImplementation("androidx.test:core-ktx:1.6.1")
-    androidTestImplementation("androidx.test:runner:1.6.2")
-    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    testImplementation("org.json:json:20261213")
+    androidTestImplementation("androidx.test:core-ktx:1.7.0")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
 }

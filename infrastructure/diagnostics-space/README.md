@@ -1,5 +1,5 @@
 ---
-title: Anilili Diagnostics
+title: Valime Diagnostics
 emoji: 🛠️
 colorFrom: purple
 colorTo: indigo
@@ -9,9 +9,9 @@ pinned: false
 license: mit
 ---
 
-# Anilili Diagnostics Receiver
+# Valime Diagnostics Receiver
 
-CPU-only receiver for user-approved Anilili diagnostic reports. The public service exposes only
+CPU-only receiver for user-approved Valime diagnostic reports. The public service exposes only
 health information and the upload endpoint. Reports are stored in a private Hugging Face Storage
 Bucket mounted at `/data`; there is no public report index or download route.
 

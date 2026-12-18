@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Anilili</string>
+    <string name="app_name" translatable="false">Valime</string>
     <string name="download_notification_channel_name">Episode downloads</string>
     <string name="download_notification_channel_description">Progress for episodes saved for offline viewing</string>
     <plurals name="download_batch_completed">
@@ -20,9 +20,61 @@
     <string name="external_playback_notification_channel_name">External playback</string>
     <string name="external_playback_notification_channel_description">Keeps protected streams available to another player</string>
     <string name="external_playback_notification_title">Playing in another app</string>
-    <string name="external_playback_notification_description">Anilili is keeping this stream available</string>
+    <string name="external_playback_notification_description">Valime is keeping this stream available</string>
     <string name="external_playback_notification_stop">Stop</string>
     <string name="diagnostics_shortcut_short">Diagnostics</string>
     <string name="diagnostics_shortcut_long">Send diagnostics</string>
     <string name="diagnostics_shortcut_disabled">Diagnostics are unavailable</string>
+
+    <!-- App interface. Translations live in values-es/ and values-vi/; add a language by adding a values-xx/ folder and a MenuLanguage entry. -->
+    <string name="nav_home">Home</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_schedule">Schedule</string>
+    <string name="nav_my_list">My List</string>
+    <string name="nav_downloads">Downloads</string>
+    <string name="nav_settings">Settings</string>
+    <string name="random_anime">Random anime</string>
+    <string name="exit_confirm">Press Back again to exit</string>
+    <string name="action_back">Back</string>
+    <string name="action_remove">Remove</string>
+    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_clear">Clear search</string>
+    <string name="settings_search_recent">Recent search</string>
+    <string name="settings_search_no_match">No setting matches that.</string>
+    <string name="settings_search_all">All settings</string>
+    <string name="settings_search_no_results">No results</string>
+    <string name="settings_search_results">Results</string>
+    <string name="keyboard_space">Space</string>
+    <string name="keyboard_delete_character">Delete character</string>
+    <string name="keyboard_clear">Clear</string>
+    <string name="settings_app_language">Language</string>
+    <string name="settings_app_language_description">The language the app is shown in</string>
+    <string name="settings_app_language_explanation">The language the app\'s menus and labels are shown in. System follows the device, and falls back to English when the device language is not translated yet.</string>
+    <string name="language_system">System</string>
+    <string name="language_english">English</string>
+    <string name="settings_section_player">Player</string>
+    <string name="settings_section_player_summary">Playback, external players, and skip preferences</string>
+    <string name="settings_section_subtitles">Subtitles</string>
+    <string name="settings_section_subtitles_summary">Languages, appearance, and timing</string>
+    <string name="settings_section_downloads">Downloads</string>
+    <string name="settings_section_downloads_summary">Resolution, where episodes are saved, and storage</string>
+    <string name="settings_section_servers">Servers</string>
+    <string name="settings_section_servers_summary">Which sources are used, and in what order</string>
+    <string name="settings_section_accounts">Accounts &amp; sync</string>
+    <string name="settings_section_accounts_summary">AniList and MAL sign-in, linking a TV, and what is synced</string>
+    <string name="settings_section_accounts_summary_tv">AniList and MAL sign-in, and what is synced</string>
+    <string name="settings_section_notifications">Notifications</string>
+    <string name="settings_section_notifications_summary">New episodes, announcements, and updates</string>
+    <string name="settings_section_content">Content</string>
+    <string name="settings_section_content_summary">What the catalogue shows and what it hides</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_appearance_summary">Theme, colours, layout, and how cards look</string>
+    <string name="settings_section_data">Data</string>
+    <string name="settings_section_data_summary">Caches, network, and diagnostics</string>
+    <string name="settings_section_app">App</string>
+    <string name="settings_section_app_summary">Language, updates, and how the app behaves</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_section_about_summary">Version, updates, and the people behind it</string>
+    <string name="subtitle_language_automatic">Automatic</string>
+    <string name="subtitle_language_follow_device">Follow device</string>
 </resources>

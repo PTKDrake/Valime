@@ -1,14 +1,14 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "anilili-diagnostics",
+  "name": "valime-diagnostics",
   "main": "./cloudflare/index.ts",
   "compatibility_date": "2026-07-30",
   "compatibility_flags": ["nodejs_compat"],
   "upload_source_maps": true,
   "vars": {
     "ENVIRONMENT": "production",
-    "HF_NAMESPACE": "anilili",
-    "HF_BUCKET": "anilili-diagnostics"
+    "HF_NAMESPACE": "valime",
+    "HF_BUCKET": "valime-diagnostics"
   },
   "secrets": {
     "required": [

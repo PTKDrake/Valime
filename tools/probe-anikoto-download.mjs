@@ -3,7 +3,7 @@
 // can be answered without a device.
 //
 // Mirrors: anikoto() -> megaPlaySources() -> megaPlayRoutes()/megaPlayClientScripts()
-// in app/src/main/java/com/anilili/data/remote/AnivexaClient.kt.
+// in app/src/main/java/com/ptkdrake/valime/data/remote/AnivexaClient.kt.
 
 const UA =
   'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) ' +

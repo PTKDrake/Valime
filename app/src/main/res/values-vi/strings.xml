@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_notification_channel_name">Tải tập phim</string>
+    <string name="download_notification_channel_description">Tiến trình của các tập được lưu để xem ngoại tuyến</string>
+    <string name="download_batch_mixed">Đã tải %1$d · lỗi %2$d</string>
+    <string name="download_batch_line_failed">%1$s · lỗi</string>
+    <string name="export_notification_channel_name">Đang lưu vào Downloads</string>
+    <string name="export_notification_channel_description">Tiến trình khi một tập được ghi vào thư mục Downloads dưới dạng MP4</string>
+    <string name="export_notification_title">Đang lưu tập phim vào Downloads</string>
+    <string name="export_notification_preparing">Đang chuẩn bị MP4…</string>
+    <string name="export_notification_progress">Đang tạo MP4 · %1$d%%</string>
+    <string name="external_playback_notification_channel_name">Phát bằng ứng dụng khác</string>
+    <string name="external_playback_notification_channel_description">Giữ luồng được bảo vệ cho trình phát khác dùng</string>
+    <string name="external_playback_notification_title">Đang phát trong ứng dụng khác</string>
+    <string name="external_playback_notification_description">Valime đang giữ luồng này hoạt động</string>
+    <string name="external_playback_notification_stop">Dừng</string>
+    <string name="diagnostics_shortcut_short">Chẩn đoán</string>
+    <string name="diagnostics_shortcut_long">Gửi chẩn đoán</string>
+    <string name="diagnostics_shortcut_disabled">Chẩn đoán không khả dụng</string>
+    <plurals name="download_batch_completed">
+        <item quantity="other">Đã tải %1$d tập</item>
+    </plurals>
+    <plurals name="download_batch_failed">
+        <item quantity="other">%1$d tập tải lỗi</item>
+    </plurals>
+
+    <string name="nav_home">Trang chủ</string>
+    <string name="nav_search">Tìm kiếm</string>
+    <string name="nav_schedule">Lịch chiếu</string>
+    <string name="nav_my_list">Danh sách của tôi</string>
+    <string name="nav_downloads">Tải xuống</string>
+    <string name="nav_settings">Cài đặt</string>
+    <string name="random_anime">Anime ngẫu nhiên</string>
+    <string name="exit_confirm">Nhấn Quay lại lần nữa để thoát</string>
+    <string name="action_back">Quay lại</string>
+    <string name="action_remove">Xoá</string>
+    <string name="settings_search_hint">Tìm trong cài đặt</string>
+    <string name="settings_search_clear">Xoá tìm kiếm</string>
+    <string name="settings_search_recent">Tìm kiếm gần đây</string>
+    <string name="settings_search_no_match">Không có cài đặt nào khớp.</string>
+    <string name="settings_search_all">Tất cả cài đặt</string>
+    <string name="settings_search_no_results">Không có kết quả</string>
+    <string name="settings_search_results">Kết quả</string>
+    <string name="keyboard_space">Dấu cách</string>
+    <string name="keyboard_delete_character">Xoá ký tự</string>
+    <string name="keyboard_clear">Xoá hết</string>
+    <string name="settings_app_language">Ngôn ngữ</string>
+    <string name="settings_app_language_description">Ngôn ngữ hiển thị của ứng dụng</string>
+    <string name="settings_app_language_explanation">Ngôn ngữ của menu và nhãn trong ứng dụng. Hệ thống sẽ theo ngôn ngữ của thiết bị, và dùng tiếng Anh khi ngôn ngữ đó chưa được dịch.</string>
+    <string name="language_system">Hệ thống</string>
+    <string name="language_english">Tiếng Anh</string>
+    <string name="settings_section_player">Trình phát</string>
+    <string name="settings_section_player_summary">Phát lại, trình phát ngoài và tuỳ chọn bỏ qua</string>
+    <string name="settings_section_subtitles">Phụ đề</string>
+    <string name="settings_section_subtitles_summary">Ngôn ngữ, giao diện và căn thời gian</string>
+    <string name="settings_section_downloads">Tải xuống</string>
+    <string name="settings_section_downloads_summary">Độ phân giải, nơi lưu tập phim và bộ nhớ</string>
+    <string name="settings_section_servers">Máy chủ</string>
+    <string name="settings_section_servers_summary">Dùng nguồn nào và theo thứ tự nào</string>
+    <string name="settings_section_accounts">Tài khoản &amp; đồng bộ</string>
+    <string name="settings_section_accounts_summary">Đăng nhập AniList và MAL, liên kết TV và những gì được đồng bộ</string>
+    <string name="settings_section_accounts_summary_tv">Đăng nhập AniList và MAL, và những gì được đồng bộ</string>
+    <string name="settings_section_notifications">Thông báo</string>
+    <string name="settings_section_notifications_summary">Tập mới, thông báo và cập nhật</string>
+    <string name="settings_section_content">Nội dung</string>
+    <string name="settings_section_content_summary">Danh mục hiển thị và ẩn những gì</string>
+    <string name="settings_section_appearance">Giao diện</string>
+    <string name="settings_section_appearance_summary">Chủ đề, màu sắc, bố cục và kiểu thẻ</string>
+    <string name="settings_section_data">Dữ liệu</string>
+    <string name="settings_section_data_summary">Bộ nhớ đệm, mạng và chẩn đoán</string>
+    <string name="settings_section_app">Ứng dụng</string>
+    <string name="settings_section_app_summary">Ngôn ngữ, cập nhật và cách ứng dụng hoạt động</string>
+    <string name="settings_section_about">Giới thiệu</string>
+    <string name="settings_section_about_summary">Phiên bản, cập nhật và những người làm ra ứng dụng</string>
+    <string name="subtitle_language_automatic">Tự động</string>
+    <string name="subtitle_language_follow_device">Theo thiết bị</string>
+</resources>

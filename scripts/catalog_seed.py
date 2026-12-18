@@ -16,7 +16,7 @@ contained one. That boundary exists so a viewer's slugs stay on their device, so
 dropped rather than the redaction loosened. Counts name nothing and are safe to ship.
 
 Usage:
-    adb exec-out run-as com.miruronative.debug cat files/diagnostics/events-main.jsonl > events.jsonl
+    adb exec-out run-as com.ptkdrake.valime.debug cat files/diagnostics/events-main.jsonl > events.jsonl
     python scripts/catalog_seed.py events.jsonl [more.jsonl ...]
 """
 from __future__ import annotations

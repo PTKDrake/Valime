@@ -1,8 +1,8 @@
-# Anilili Diagnostic Console
+# Valime Diagnostic Console
 
-Cloudflare Workers receiver and administrator dashboard for user-approved Anilili diagnostic
+Cloudflare Workers receiver and administrator dashboard for user-approved Valime diagnostic
 reports. Android and TV send the multipart request covered by `DiagnosticUploadClientTest`; the
-Worker validates and stores reports in the private `anilili/anilili-diagnostics` Hugging Face
+Worker validates and stores reports in the private `valime/valime-diagnostics` Hugging Face
 Storage Bucket.
 
 The deployment is designed for Cloudflare Workers Free. Static dashboard assets are served by the

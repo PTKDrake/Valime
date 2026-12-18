@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Anilili — Popup redesign mock</title>
+<title>Valime — Popup redesign mock</title>
 <style>
   :root {
     --bg: #050506;
@@ -361,7 +361,7 @@
 <body>
 <div class="page">
 
-  <div class="eyebrow">Anilili · UI proposal</div>
+  <div class="eyebrow">Valime · UI proposal</div>
   <h1>Popup, dialog &amp; settings redesign</h1>
   <p class="lede">
     Every popup currently ships its own container: five corner radii, three title styles, four footer
@@ -398,13 +398,13 @@
             <div class="old-chip-row">
               <div class="old-chip">360p</div><div class="old-chip">720p</div><div class="old-chip sel">1080p</div>
             </div>
-            <div class="old-note">Anilili saves the best available rendition at or below this resolution.</div>
+            <div class="old-note">Valime saves the best available rendition at or below this resolution.</div>
             <div class="old-section">Save to</div>
             <div class="old-chip-row">
               <div class="old-chip sel">App library</div><div class="old-chip">Device + app</div>
             </div>
-            <div class="old-note">Episodes download to the library first, then get rewrapped into one MP4 under Downloads/Anilili — no re-encoding, and subtitles are saved alongside it.</div>
-            <div class="old-note">This episode is already in the Anilili offline library. You can still add a device copy.</div>
+            <div class="old-note">Episodes download to the library first, then get rewrapped into one MP4 under Downloads/Valime — no re-encoding, and subtitles are saved alongside it.</div>
+            <div class="old-note">This episode is already in the Valime offline library. You can still add a device copy.</div>
             <div class="old-section">How much</div>
             <div class="old-chip-row">
               <div class="old-chip sel">This episode</div><div class="old-chip">Next 12</div><div class="old-chip">All 24 left</div>
@@ -463,7 +463,7 @@
                 <div class="chip sel"><span class="dot"></span>App library</div>
                 <div class="chip">Device + app</div>
               </div>
-              <div class="helper">Device copies land in <b>Downloads/Anilili</b> as MP4 with subtitles.</div>
+              <div class="helper">Device copies land in <b>Downloads/Valime</b> as MP4 with subtitles.</div>
 
               <div id="dl-episodes">
                 <div class="sec-label">Episodes</div>
@@ -611,7 +611,7 @@
                 <div class="dlg-sub">Frieren: Beyond Journey's End · Episode 5</div>
               </div>
             </div>
-            <div class="center-body">This deletes the offline copy and its MP4 from <b>Downloads/Anilili</b>. Your list and progress are untouched.</div>
+            <div class="center-body">This deletes the offline copy and its MP4 from <b>Downloads/Valime</b>. Your list and progress are untouched.</div>
             <div class="row-actions">
               <div class="btn-outline">Cancel</div>
               <div class="btn-filled-danger">Remove</div>
@@ -635,7 +635,7 @@
                 <div class="dlg-sub">Frieren: Beyond Journey's End · 24 episodes</div>
               </div>
             </div>
-            <div class="center-body">This deletes every saved episode of this series, including MP4 copies in <b>Downloads/Anilili</b>. Streaming is unaffected.</div>
+            <div class="center-body">This deletes every saved episode of this series, including MP4 copies in <b>Downloads/Valime</b>. Streaming is unaffected.</div>
             <div class="row-actions">
               <div class="btn-outline">Cancel</div>
               <div class="btn-filled-danger">Remove all</div>
@@ -888,7 +888,7 @@
               </div>
               <div class="set-row">
                 <div class="row-ico">📂</div>
-                <div class="row-text"><div class="row-title">Save to</div><div class="row-desc">MP4s land in Downloads/Anilili</div></div>
+                <div class="row-text"><div class="row-title">Save to</div><div class="row-desc">MP4s land in Downloads/Valime</div></div>
                 <div class="row-side"><span class="row-value">Device + app</span><span class="row-chev">›</span></div>
               </div>
             </div>
@@ -1040,7 +1040,7 @@
       </tr>
       <tr>
         <td>Copy</td>
-        <td>Explainers cut to one line each. The "rewrapped into one MP4" essay becomes "Device copies land in Downloads/Anilili as MP4 with subtitles."</td>
+        <td>Explainers cut to one line each. The "rewrapped into one MP4" essay becomes "Device copies land in Downloads/Valime as MP4 with subtitles."</td>
       </tr>
     </table>
   </section>
@@ -1049,11 +1049,11 @@
     <div class="section-head">
       <h2>7 · Rollout order</h2>
       <p>Each step is one self-contained commit. Every step builds and is D-pad-walked on both
-      emulators (<b>anilili_phone</b> and <b>anilili_tv</b>) before it lands.</p>
+      emulators (<b>valime_phone</b> and <b>valime_tv</b>) before it lands.</p>
     </div>
     <table>
       <tr><th>Step</th><th>Scope</th></tr>
-      <tr><td>1</td><td>Shared building blocks: <code>AnililiSheet</code> (phone) + <code>AnililiCardDialog</code> (TV) containers sharing one content slot, section label, callout, storage summary, footer row, and the focus-ring modifier.</td></tr>
+      <tr><td>1</td><td>Shared building blocks: <code>ValimeSheet</code> (phone) + <code>ValimeCardDialog</code> (TV) containers sharing one content slot, section label, callout, storage summary, footer row, and the focus-ring modifier.</td></tr>
       <tr><td>2</td><td>Download dialog rebuild (the one that motivated this).</td></tr>
       <tr><td>3</td><td>Unify My List + Continue Watching onto one status-card component and footer.</td></tr>
       <tr><td>4</td><td>Removal confirmations (episode / all) → centered card with filled danger button.</td></tr>

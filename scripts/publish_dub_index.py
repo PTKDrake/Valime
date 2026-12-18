@@ -18,7 +18,7 @@ REPO = 'DATA_OWNER/media-index'
 # Those installs reach the tree through GitHub's rename redirect, which jsDelivr follows -- but
 # jsDelivr keys its cache on the URL, so this spelling is a separate set of cached objects and has
 # to be purged and verified in its own right. Delete once builds older than 0.1.80 are gone.
-LEGACY = 'DATA_OWNER/anilili-metadata'
+LEGACY = 'DATA_OWNER/valime-metadata'
 GH = shutil.which('gh') or str(Path.home() / 'AppData/Local/Programs/GitHubCLI/bin/gh.exe')
 
 def main():
