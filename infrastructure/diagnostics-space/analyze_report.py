@@ -85,7 +85,7 @@ def analyze(path: Path) -> dict:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Summarize an Anilili diagnostic ZIP")
+    parser = argparse.ArgumentParser(description="Summarize an Valime diagnostic ZIP")
     parser.add_argument("report", type=Path)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()

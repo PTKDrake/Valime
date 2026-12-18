@@ -11,6 +11,17 @@ function summaryLine(chosen: string, outcomes: string): string {
 }
 
 describe("summarizeSourceEvents", () => {
+  it("ignores provider names that would reach Object.prototype", () => {
+    const events = [
+      summaryLine("__proto__", "__proto__:ok:10,constructor:failed:5,kiwi:ok:20"),
+    ].join("\n");
+
+    const rollup = summarizeSourceEvents(events);
+    expect(Object.keys(rollup!.providers)).toEqual(["kiwi"]);
+    expect(({} as Record<string, unknown>).attempts).toBeUndefined();
+    expect(({} as Record<string, unknown>).ok).toBeUndefined();
+  });
+
   it("counts every attempted server, not just the one that played", () => {
     const events = [
       summaryLine("kiwi", "anikoto:timeout:8000,bonk:empty:412,kiwi:ok:1428"),

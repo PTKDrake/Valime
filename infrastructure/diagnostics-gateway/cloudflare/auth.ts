@@ -6,7 +6,7 @@ import {
 } from "./constants";
 import { HttpError } from "./http";
 
-const COOKIE_NAME = "anilili_diagnostics_admin";
+const COOKIE_NAME = "valime_diagnostics_admin";
 const encoder = new TextEncoder();
 
 function base64Url(bytes: Uint8Array): string {
@@ -78,7 +78,7 @@ export async function requireAdmin(request: Request, env: Env): Promise<void> {
 }
 
 export function requireAdminMutation(request: Request): void {
-  if (request.headers.get("X-Anilili-Admin") !== "1") {
+  if (request.headers.get("X-Valime-Admin") !== "1") {
     throw new HttpError(403, "Missing administrator request proof");
   }
 }
@@ -100,7 +100,23 @@ async function incrementCounter(
 }
 
 export function clientAddress(request: Request): string {
-  return request.headers.get("CF-Connecting-IP") ?? "unknown";
+  const address = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  return rateLimitSubject(address);
+}
+
+/**
+ * The unit a limit is counted against. An IPv4 address is one client; an IPv6 one is not, since a
+ * single subscriber is routinely handed a whole /64 and can rotate through it at will, so a v6
+ * address is reduced to its first four groups.
+ */
+export function rateLimitSubject(address: string): string {
+  if (!address.includes(":")) return address;
+  const [head, tail] = address.split("::", 2);
+  const headGroups = head ? head.split(":") : [];
+  const tailGroups = tail ? tail.split(":") : [];
+  const missing = tail === undefined ? 0 : 8 - headGroups.length - tailGroups.length;
+  const groups = [...headGroups, ...Array(Math.max(missing, 0)).fill("0"), ...tailGroups];
+  return `${groups.slice(0, 4).map((group) => (group || "0").toLowerCase()).join(":")}::/64`;
 }
 
 export async function reserveUpload(request: Request, env: Env): Promise<void> {

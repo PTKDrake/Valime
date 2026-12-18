@@ -20,7 +20,7 @@ Each candidate is [type, start, end, episodeLength, skipId]. `checked` is the la
 Usage:
 
     python scripts/skip_index_build.py crawl --top 1500      # resumable; build/konoha/catalog.json first
-    python scripts/skip_index_build.py publish               # commit + push via ../anilili-konoha-new
+    python scripts/skip_index_build.py publish               # commit + push via ../valime-konoha-new
 """
 from __future__ import annotations
 
@@ -41,14 +41,14 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 CATALOG = ROOT / "build" / "konoha" / "catalog.json"
 OUT = ROOT / "app" / "build" / "skip-index"
 TITLES = OUT / "titles"
-CHECKOUT = ROOT.parent / "anilili-konoha-new"
+CHECKOUT = ROOT.parent / "valime-konoha-new"
 REPO = "DATA_OWNER/media-index"
-LEGACY = "DATA_OWNER/anilili-metadata"
+LEGACY = "DATA_OWNER/valime-metadata"
 GH = shutil.which("gh") or str(pathlib.Path.home() / "AppData/Local/Programs/GitHubCLI/bin/gh.exe")
 
 TYPES = ["op", "ed", "mixed-op", "mixed-ed", "recap"]
 FORMATS = {"TV", "TV_SHORT", "ONA", "OVA", "SPECIAL", "MOVIE"}
-USER_AGENT = "anilili-skip-index/1.0"
+USER_AGENT = "valime-skip-index/1.0"
 
 
 class Pacer:

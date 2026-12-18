@@ -82,7 +82,7 @@ function diagnosticZip(events = '{"category":"app","name":"process.start"}\n'): 
     zipSync({
       "manifest.json": strToU8(JSON.stringify({ appVersion: "0.1.51", versionCode: 52 })),
       "events.jsonl": strToU8(events),
-      "summary.txt": strToU8("Anilili diagnostic report"),
+      "summary.txt": strToU8("Valime diagnostic report"),
     }),
   );
 }
@@ -114,7 +114,7 @@ describe("diagnostic gateway", () => {
       config: {
         adminAccessKey: "admin-access-key-with-more-than-24-characters",
         rateLimitSecret: "rate-limit-secret-with-more-than-24-characters",
-        tempDirectory: await mkdtemp(join(tmpdir(), "anilili-diagnostics-")),
+        tempDirectory: await mkdtemp(join(tmpdir(), "valime-diagnostics-")),
         secureCookies: false,
       },
     });
@@ -205,7 +205,7 @@ describe("diagnostic gateway", () => {
 
     const deleted = await agent
       .delete("/api/admin/reports/ANL-20260730-ABC123DE45")
-      .set("X-Anilili-Admin", "1");
+      .set("X-Valime-Admin", "1");
     expect(deleted.status).toBe(200);
     expect(store.reports.size).toBe(0);
   });

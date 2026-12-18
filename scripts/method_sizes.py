@@ -9,7 +9,7 @@ v0.1.79 shipped `EmbedWebView` at 14 803 units: every television playing an embe
 player's whole body interpreted, on the main thread, twice a second.
 
 Usage:
-    python scripts/method_sizes.py app/build/outputs/apk/tv/release/Anilili_tv.apk \
+    python scripts/method_sizes.py app/build/outputs/apk/tv/release/Valime_tv.apk \
         --mapping app/build/outputs/mapping/tvRelease/mapping.txt
 
 Release numbers are the ones that matter to viewers; debug builds carry Compose's source
@@ -17,7 +17,7 @@ information and no R8, and measure roughly half again as large. Without --mappin
 names are obfuscated, but the sizes are still right.
 
 Exits 1 when an app method is at or over --limit (default 10 000). The fix is almost never to
-delete code: see com.anilili.ui.components.CompiledSeparately for how the three that were over
+delete code: see com.ptkdrake.valime.ui.components.CompiledSeparately for how the three that were over
 came back under without changing what they do.
 """
 import argparse
@@ -30,7 +30,7 @@ import tempfile
 import zipfile
 
 ART_JIT_LIMIT = 10_000
-APP_PREFIX = "com.anilili."
+APP_PREFIX = "com.ptkdrake.valime."
 
 
 def find_dexdump():

@@ -30,7 +30,7 @@ export function Login({ onAuthenticated }: { onAuthenticated: () => void }) {
       <section className="login-panel" aria-labelledby="login-title">
         <div className="console-mark">
           <span className="console-mark__icon"><SignalIcon /></span>
-          <span>ANILILI / OPS</span>
+          <span>VALIME / OPS</span>
         </div>
         <p className="eyebrow">Private diagnostic receiver</p>
         <h1 id="login-title">Flight recorder<br />console.</h1>

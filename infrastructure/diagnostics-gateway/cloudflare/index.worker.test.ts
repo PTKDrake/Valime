@@ -74,7 +74,7 @@ afterEach(() => {
 describe("Cloudflare diagnostics gateway", () => {
   it("checks the private Hugging Face bucket in health responses", async () => {
     const outbound = vi.fn(async () => new Response(
-      '<?xml version="1.0"?><ListBucketResult><Name>anilili-diagnostics</Name></ListBucketResult>',
+      '<?xml version="1.0"?><ListBucketResult><Name>valime-diagnostics</Name></ListBucketResult>',
       { status: 200, headers: { "Content-Type": "application/xml" } },
     ));
     vi.stubGlobal("fetch", outbound);
@@ -86,8 +86,8 @@ describe("Cloudflare diagnostics gateway", () => {
       storage: "private-hf-bucket",
       retentionDays: 30,
     });
-    expect(Number(response.headers.get("X-Anilili-Instance-Age"))).toBeGreaterThanOrEqual(0);
-    expect(Number(response.headers.get("X-Anilili-Instance-Age"))).toBeLessThan(120);
+    expect(Number(response.headers.get("X-Valime-Instance-Age"))).toBeGreaterThanOrEqual(0);
+    expect(Number(response.headers.get("X-Valime-Instance-Age"))).toBeLessThan(120);
     expect(outbound).toHaveBeenCalledTimes(1);
   });
 

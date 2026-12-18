@@ -1,5 +1,5 @@
 {
-  "name": "anilili-diagnostics-gateway",
+  "name": "valime-diagnostics-gateway",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -26,16 +26,16 @@
     "@aws-sdk/client-s3": "^3.864.0",
     "aws4fetch": "^1.0.20",
     "cookie-parser": "^1.4.7",
-    "express": "^5.1.0",
+    "express": "^5.3.0",
     "helmet": "^8.1.0",
-    "multer": "^2.0.2",
+    "multer": "^2.5.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "yauzl": "^3.2.0"
   },
   "devDependencies": {
-    "@cloudflare/vitest-pool-workers": "^0.19.1",
-    "@cloudflare/workers-types": "^5.20260730.1",
+    "@cloudflare/vitest-pool-workers": "^0.23.0",
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@types/cookie-parser": "^1.4.9",
     "@types/express": "^5.0.3",
     "@types/multer": "^2.0.0",
@@ -50,7 +50,12 @@
     "tsx": "^4.20.3",
     "typescript": "^5.9.2",
     "vite": "^7.1.2",
-    "vitest": "^4.1.10",
-    "wrangler": "^4.116.0"
+    "vitest": "^4.1.12",
+    "wrangler": "^4.176.0"
+  },
+  "overrides": {
+    "@cloudflare/vitest-pool-workers": {
+      "zod": "^4.6.6"
+    }
   }
 }

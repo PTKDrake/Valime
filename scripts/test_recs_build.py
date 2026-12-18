@@ -141,7 +141,7 @@ def test_render_matches_the_app_format():
     roots = {1: 1, 2: 2, 3: 3, 4: 4, 5: 1}
     body = render(catalog, {1: [(2, 80), (3, 7)]}, roots, "2026-10-03")
     assert body == (
-        "#anilili-neighbours\t1\t2026-10-03\n"
+        "#valime-neighbours\t1\t2026-10-03\n"
         "1\t1\t0\t2:80,3:7\n"
         "2\t2\t1\t\n"
         "3\t3\t2\t\n"

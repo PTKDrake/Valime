@@ -47,7 +47,7 @@ OUT = ROOT / "app" / "build" / "filler-index"
 STATE = OUT / "filler-anifake.json"
 # MAL's own episode pages, for the titles anifake could not classify; see mal().
 MAL_STATE = OUT / "filler-mal.json"
-MAL_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) anilili-filler-index/1.0"
+MAL_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) valime-filler-index/1.0"
 # A row tagged filler on MAL: the type badge, then the link naming the episode number.
 MAL_FILLER_ROW = re.compile(r'icon-episode-type-bg">Filler</span><a href="[^"]*/episode/(\d+)"')
 MAL_ROW = re.compile(r'class="episode-number nowrap" data-raw="(\d+)"')
@@ -60,7 +60,7 @@ DUB_INDEX = OUT / "dub-episodes.json"
 DUB_REMOTE_PATH = "data/dub-episodes.json"
 
 BASE = "https://miruro.anifake.com/episodes"
-USER_AGENT = "anilili-filler-index/1.0"
+USER_AGENT = "valime-filler-index/1.0"
 # Filler is a long-running-show thing; a twelve-episode season never has an arc to pad.
 MIN_EPISODES = 13
 # The order to trust providers in when they disagree; all of them relay the same upstream list.
@@ -68,7 +68,7 @@ PROVIDER_ORDER = ["bee", "ally", "pewe", "kiwi", "moo", "bonk", "hop"]
 
 REPO = "DATA_OWNER/media-index"
 # The pre-0.1.80 spelling, a separate jsDelivr cache of the same repo (see publish_dub_index.py).
-LEGACY = "DATA_OWNER/anilili-metadata"
+LEGACY = "DATA_OWNER/valime-metadata"
 REMOTE_PATH = "data/filler-index.json"
 GH = shutil.which("gh") or str(pathlib.Path.home() / "AppData/Local/Programs/GitHubCLI/bin/gh.exe")
 

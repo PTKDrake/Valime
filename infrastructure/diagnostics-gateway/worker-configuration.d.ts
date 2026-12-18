@@ -5,8 +5,8 @@ interface __BaseEnv_Env {
 	RATE_LIMIT: KVNamespace;
 	ASSETS: Fetcher;
 	ENVIRONMENT: "production";
-	HF_NAMESPACE: "anilili";
-	HF_BUCKET: "anilili-diagnostics";
+	HF_NAMESPACE: "valime";
+	HF_BUCKET: "valime-diagnostics";
 	HF_S3_ACCESS_KEY_ID: string;
 	HF_S3_SECRET_ACCESS_KEY: string;
 	ADMIN_ACCESS_KEY: string;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish the Anilili update manifest to Nostr (kind 30078, d-tag "anilili-update").
+"""Publish the Valime update manifest to Nostr (kind 30078, d-tag "valime-update").
 
 This is the kill-proof update channel: the app checks GitHub Releases first and
 falls back to this signed Nostr manifest when GitHub is unreachable or the repo is
@@ -42,10 +42,10 @@ except ImportError:
     sys.exit("Missing dependency: pip install -r scripts/requirements.txt (use scripts/.venv)")
 
 KIND = 30078
-D_TAG = "anilili-update"
+D_TAG = "valime-update"
 # Same key, same kind, different d-tag: relays keep the newest event per (pubkey, kind,
 # d-tag), so the announcement replaces itself without ever touching the manifest beside it.
-ANNOUNCE_D_TAG = "anilili-announcement"
+ANNOUNCE_D_TAG = "valime-announcement"
 RELAYS = [
     "wss://relay.damus.io",
     "wss://nos.lol",
@@ -131,10 +131,30 @@ def cmd_keygen(_args: argparse.Namespace) -> None:
     print(f"Bake this pubkey into NostrUpdateSource.MANIFEST_PUBKEY_HEX:\n  {sk.public_key_xonly.format().hex()}")
 
 
-def _variant(url: str, size_bytes: int | None, mirrors: list[str] | None = None) -> dict:
+def _apk_sha256(path: str | None) -> str | None:
+    if not path:
+        return None
+    digest = hashlib.sha256()
+    with open(path, "rb") as apk:
+        for chunk in iter(lambda: apk.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _variant(
+    url: str,
+    size_bytes: int | None,
+    mirrors: list[str] | None = None,
+    sha256: str | None = None,
+) -> dict:
     entry: dict = {"url": url}
     if size_bytes is not None:
         entry["sizeBytes"] = size_bytes
+    # The APK's checksum, signed along with the rest. Apps that read it refuse a download whose
+    # bytes differ, which is what keeps a taken-over mirror from serving its own file; older apps
+    # ignore it.
+    if sha256:
+        entry["sha256"] = sha256
     # Alternative hosts for the same file, tried in order after `url`. A release otherwise lives
     # or dies with one host, and the host is the part someone else can take away. Apps published
     # before this field existed ignore it and keep using `url`.
@@ -162,10 +182,20 @@ def cmd_publish(args: argparse.Namespace) -> None:
         )
     # Newer apps read "variants" and pick by form factor; older ones ignore it and use apkUrl.
     variants = {}
+    mobile_sha256 = _apk_sha256(args.apk_file)
+    tv_sha256 = _apk_sha256(args.tv_apk_file)
     if args.apk_url:
-        variants["mobile"] = _variant(args.apk_url, args.size_bytes, args.apk_mirror)
+        variants["mobile"] = _variant(args.apk_url, args.size_bytes, args.apk_mirror, mobile_sha256)
     if args.tv_apk_url:
-        variants["tv"] = _variant(args.tv_apk_url, args.tv_size_bytes, args.tv_apk_mirror)
+        variants["tv"] = _variant(args.tv_apk_url, args.tv_size_bytes, args.tv_apk_mirror, tv_sha256)
+    if mobile_sha256:
+        manifest["sha256"] = mobile_sha256
+    else:
+        print(
+            "WARNING: no --apk-file given. Without the APK's checksum in the signed manifest, the app "
+            "can only check the download's signer, not its exact bytes.",
+            file=sys.stderr,
+        )
     # A rebuild worth interrupting for: apps from this field on pop it up like a new version
     # instead of waiting in Settings. Per form factor, since TVs are the ones that never look.
     # A new version pops up anyway; older apps ignore the field.
@@ -273,7 +303,7 @@ def cmd_announce_fetch(_args: argparse.Namespace) -> None:
         sys.exit(f"publicKeyHex not found in {KEY_FILE}")
     request = json.dumps([
         "REQ",
-        "anilili-announcement-check",
+        "valime-announcement-check",
         {"kinds": [KIND], "authors": [pubkey], "#d": [ANNOUNCE_D_TAG], "limit": 3},
     ])
     events: list[dict] = []
@@ -292,7 +322,7 @@ def cmd_fetch(_args: argparse.Namespace) -> None:
         sys.exit(f"publicKeyHex not found in {KEY_FILE}")
     request = json.dumps([
         "REQ",
-        "anilili-update-check",
+        "valime-update-check",
         {"kinds": [KIND], "authors": [pubkey], "#d": [D_TAG], "limit": 3},
     ])
     events: list[dict] = []
@@ -362,8 +392,18 @@ def main() -> None:
         default=None,
         help="the build's versionCode; lets a same-version rebuild reach installs that have the version",
     )
-    publish.add_argument("--tv-apk-url", default=None, help="direct download URL of the Android TV APK (Anilili_tv.apk)")
+    publish.add_argument("--tv-apk-url", default=None, help="direct download URL of the Android TV APK (Valime_tv.apk)")
     publish.add_argument("--tv-size-bytes", type=int, default=None, help="TV APK size; used only for progress display")
+    publish.add_argument(
+        "--apk-file",
+        default=None,
+        help="local copy of the phone APK; its SHA-256 is signed into the manifest and checked by the app",
+    )
+    publish.add_argument(
+        "--tv-apk-file",
+        default=None,
+        help="local copy of the TV APK; its SHA-256 is signed into the manifest and checked by the app",
+    )
     publish.add_argument(
         "--apk-mirror",
         action="append",

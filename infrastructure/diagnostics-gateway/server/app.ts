@@ -141,8 +141,8 @@ export function createApp({ store, config }: AppDependencies) {
       await store.healthCheck();
       response.set({
         "Cache-Control": "no-store",
-        "X-Anilili-Instance-Age": String(Math.floor((Date.now() - STARTED_AT) / 1000)),
-        "X-Anilili-Cold-Start": String(Date.now() - STARTED_AT < 120_000),
+        "X-Valime-Instance-Age": String(Math.floor((Date.now() - STARTED_AT) / 1000)),
+        "X-Valime-Cold-Start": String(Date.now() - STARTED_AT < 120_000),
       });
       response.json({ status: "ok", storage: "private-hf-bucket", retentionDays: RETENTION_DAYS });
     } catch (error) {
@@ -227,8 +227,8 @@ export function createApp({ store, config }: AppDependencies) {
       response.set({
         "Cache-Control": "no-store",
         "Server-Timing": `validate;dur=${validationMs.toFixed(1)}, store;dur=${storeMs.toFixed(1)}`,
-        "X-Anilili-Instance-Age": String(Math.floor((Date.now() - STARTED_AT) / 1000)),
-        "X-Anilili-Cold-Start": String(Date.now() - STARTED_AT < 120_000),
+        "X-Valime-Instance-Age": String(Math.floor((Date.now() - STARTED_AT) / 1000)),
+        "X-Valime-Cold-Start": String(Date.now() - STARTED_AT < 120_000),
       });
       response.json({ status: "accepted", reportId, receivedBytes: reportFile.size });
     } catch (error) {
