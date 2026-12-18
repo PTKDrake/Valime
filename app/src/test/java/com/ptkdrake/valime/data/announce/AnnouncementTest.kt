@@ -59,7 +59,7 @@ class AnnouncementTest {
         assertTrue(
             "the script and the app must agree on what a valid announcement is",
             event.isValidSignedBy(
-                NostrUpdateSource.MANIFEST_PUBKEY_HEX,
+                TestNostrSigner.ANILILI_PUBKEY_HEX,
                 NostrUpdateSource.MANIFEST_KIND,
                 // Signed for Anilili's channel before the rename; Valime's is AnnouncementSource.D_TAG.
                 "anilili-announcement",
@@ -67,7 +67,7 @@ class AnnouncementTest {
         )
         assertFalse(
             event.isValidSignedBy(
-                NostrUpdateSource.MANIFEST_PUBKEY_HEX,
+                TestNostrSigner.ANILILI_PUBKEY_HEX,
                 NostrUpdateSource.MANIFEST_KIND,
                 AnnouncementSource.D_TAG,
             ),

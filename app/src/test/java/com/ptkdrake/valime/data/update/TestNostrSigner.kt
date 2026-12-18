@@ -15,6 +15,9 @@ import kotlinx.serialization.json.JsonPrimitive
  * without depending on a key or an event this project does not hold.
  */
 internal object TestNostrSigner {
+    /** The key Anilili signed its real manifests and announcements with; fixtures from it verify against this. */
+    const val ANILILI_PUBKEY_HEX = "f1abd1ac685aed1f5145271283cd9418bf13aa92ed26399df191ae0c08b22207"
+
     private val secretKey = ByteArray(32) { (it + 1).toByte() }
 
     /** The x-only public key (BIP-340) of [secretKey], hex. */

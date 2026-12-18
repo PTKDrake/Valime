@@ -44,7 +44,7 @@ class NostrUpdateEventTest {
     fun correctlySignedManifestIsAccepted() {
         assertTrue(
             fixture().isValidSignedBy(
-                NostrUpdateSource.MANIFEST_PUBKEY_HEX,
+                TestNostrSigner.ANILILI_PUBKEY_HEX,
                 NostrUpdateSource.MANIFEST_KIND,
                 "anilili-update",
             ),

@@ -43,7 +43,19 @@ import okhttp3.WebSocketListener
  * The final guard is unchanged: Android only installs APKs signed by the release key.
  */
 object NostrUpdateSource {
-    const val MANIFEST_PUBKEY_HEX = "f1abd1ac685aed1f5145271283cd9418bf13aa92ed26399df191ae0c08b22207"
+    /**
+     * Valime has not published a signing key yet, so no event can verify and both channels that
+     * share this key (updates and announcements) stay silent: nothing is fetched at all.
+     *
+     * It used to hold Anilili's key, which would have let that project's maintainer put an
+     * announcement on every Valime install. To turn the channels on, create a key with
+     * scripts/nostr_update.py, keep the secret in nostr-update-key.properties (gitignored) and
+     * put the x-only public key here.
+     */
+    const val MANIFEST_PUBKEY_HEX = ""
+
+    /** Whether a signing key is set; without one every Nostr fetch is skipped. */
+    val isConfigured: Boolean get() = MANIFEST_PUBKEY_HEX.isNotEmpty()
     const val MANIFEST_KIND = 30078
 
     /** Where the signed manifest is mirrored as a file; same event, one request instead of a relay scan. */
@@ -75,6 +87,7 @@ object NostrUpdateSource {
      * APK the project did not sign — Android refuses an install signed with another key.
      */
     fun fetchManifestFromMirror(client: OkHttpClient, json: Json): UpdateManager.UpdateInfo {
+        if (!isConfigured) error("No update signing key is configured")
         val request = Request.Builder()
             .url(MANIFEST_MIRROR_URL)
             .header("Accept", "application/json")
@@ -118,6 +131,7 @@ object NostrUpdateSource {
         dTag: String,
         subscriptionId: String,
     ): List<NostrEvent> {
+        if (!isConfigured) return emptyList()
         val events = ConcurrentLinkedQueue<JsonObject>()
         val remaining = CountDownLatch(RELAYS.size)
         RELAYS.forEach { relay ->
@@ -227,6 +241,7 @@ internal data class NostrEvent(
      * a relay is trusted, and a relay can therefore only ever withhold, never forge.
      */
     fun isValidSignedBy(expectedPubkeyHex: String, expectedKind: Int, expectedDTag: String): Boolean {
+        if (expectedPubkeyHex.isEmpty()) return false
         if (!pubkey.equals(expectedPubkeyHex, ignoreCase = true)) return false
         if (kind != expectedKind) return false
         val hasDTag = tags.filterIsInstance<JsonArray>().any { tag ->
