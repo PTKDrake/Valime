@@ -1,0 +1,4 @@
+# The wrapper script runs under /bin/sh, which reads a CRLF line ending as part of the command.
+# Keep it LF whatever core.autocrlf says, and the Windows script CRLF.
+gradlew text eol=lf
+*.bat text eol=crlf
