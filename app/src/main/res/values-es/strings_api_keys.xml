@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="api_key_kicker">Clave de API</string>
+    <string name="api_key_tmdb_title">TMDB</string>
+    <string name="api_key_tmdb_description">Imágenes de episodios, fondos y títulos traducidos</string>
+    <string name="api_key_opensubtitles_title">Clave de API de OpenSubtitles</string>
+    <string name="api_key_opensubtitles_description">Necesaria para buscar subtítulos en el reproductor</string>
+    <string name="api_key_tmdb_help">Crea una cuenta gratuita en themoviedb.org, abre Settings → API y copia el “API Read Access Token” (el largo que empieza por eyJ). Se comprueba con TMDB antes de guardarlo y se almacena cifrado en este dispositivo.</string>
+    <string name="api_key_opensubtitles_help">Crea una cuenta gratuita en opensubtitles.com, abre la página de API consumers, crea uno y copia su clave de API. Se comprueba con OpenSubtitles antes de guardarla y se almacena cifrada en este dispositivo. El inicio de sesión en tu cuenta se hace aparte.</string>
+    <string name="api_key_build_fallback">Esta versión ya incluye una clave; la tuya se usa en su lugar mientras esté puesta, y al quitarla se vuelve a la incluida.</string>
+    <string name="api_key_tmdb_field">API Read Access Token</string>
+    <string name="api_key_opensubtitles_field">Clave de API</string>
+    <string name="api_key_value_build">Incluida</string>
+    <string name="api_key_value_none">Sin configurar</string>
+    <string name="api_key_save">Comprobar y guardar</string>
+    <string name="api_key_checking">Comprobando…</string>
+    <string name="api_key_remove">Quitar</string>
+    <string name="api_key_rejected">El servicio rechazó esta clave. Comprueba que se copió completa.</string>
+    <string name="api_key_unreachable">No se pudo contactar con el servicio para comprobar la clave. Inténtalo de nuevo con conexión.</string>
+</resources>

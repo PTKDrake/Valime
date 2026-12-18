@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="api_key_kicker">API key</string>
+    <string name="api_key_tmdb_title">TMDB</string>
+    <string name="api_key_tmdb_description">Episode stills, backdrops and translated titles</string>
+    <string name="api_key_opensubtitles_title">OpenSubtitles API key</string>
+    <string name="api_key_opensubtitles_description">Needed for subtitle search in the player</string>
+    <string name="api_key_tmdb_help">Create a free account at themoviedb.org, open Settings → API and copy the “API Read Access Token” (the long one starting with eyJ). It is checked with TMDB before it is kept, and stored encrypted on this device.</string>
+    <string name="api_key_opensubtitles_help">Create a free account at opensubtitles.com, open the API consumers page and create a consumer, then copy its API key. It is checked with OpenSubtitles before it is kept, and stored encrypted on this device. Signing in to your account is still done separately.</string>
+    <string name="api_key_build_fallback">This build already includes a key; yours is used instead while it is set, and removing it goes back to the built-in one.</string>
+    <string name="api_key_tmdb_field">API Read Access Token</string>
+    <string name="api_key_opensubtitles_field">API key</string>
+    <string name="api_key_value_build">Built in</string>
+    <string name="api_key_value_none">Not set</string>
+    <string name="api_key_save">Check and save</string>
+    <string name="api_key_checking">Checking…</string>
+    <string name="api_key_remove">Remove</string>
+    <string name="api_key_rejected">The service rejected this key. Check that it was copied whole.</string>
+    <string name="api_key_unreachable">Could not reach the service to check the key. Try again when you are online.</string>
+</resources>

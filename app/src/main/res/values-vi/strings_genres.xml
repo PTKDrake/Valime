@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AniList's fixed genre list, translated for display only: filters and API calls keep the English names. -->
+<resources>
+    <string name="genre_action">Hành động</string>
+    <string name="genre_adventure">Phiêu lưu</string>
+    <string name="genre_comedy">Hài hước</string>
+    <string name="genre_drama">Chính kịch</string>
+    <string name="genre_ecchi">Ecchi</string>
+    <string name="genre_fantasy">Giả tưởng</string>
+    <string name="genre_hentai">Hentai</string>
+    <string name="genre_horror">Kinh dị</string>
+    <string name="genre_mahou_shoujo">Ma pháp thiếu nữ</string>
+    <string name="genre_mecha">Robot</string>
+    <string name="genre_music">Âm nhạc</string>
+    <string name="genre_mystery">Bí ẩn</string>
+    <string name="genre_psychological">Tâm lý</string>
+    <string name="genre_romance">Lãng mạn</string>
+    <string name="genre_sci_fi">Khoa học viễn tưởng</string>
+    <string name="genre_slice_of_life">Đời thường</string>
+    <string name="genre_sports">Thể thao</string>
+    <string name="genre_supernatural">Siêu nhiên</string>
+    <string name="genre_thriller">Giật gân</string>
+</resources>

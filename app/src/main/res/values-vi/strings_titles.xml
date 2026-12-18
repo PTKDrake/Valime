@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title_languages_setting">Hiện thêm tên phim bằng</string>
+    <string name="title_languages_description">Tên phụ dưới tên phim ở trang chi tiết. Tên chính theo ngôn ngữ của ứng dụng.</string>
+    <string name="title_languages_off">Tắt</string>
+    <string name="title_languages_clear">Bỏ chọn hết</string>
+    <string name="title_languages_helper">Chọn bao nhiêu tuỳ ý. Romaji, tiếng Anh và tiếng Nhật lấy từ AniList; các ngôn ngữ khác là bản dịch của TMDB và cần khoá TMDB. Tên đã hiện sẽ không lặp lại, và ngôn ngữ chưa có bản dịch cho phim đó sẽ được bỏ qua.</string>
+    <string name="title_language_romaji">Romaji (phiên âm Latinh)</string>
+</resources>
