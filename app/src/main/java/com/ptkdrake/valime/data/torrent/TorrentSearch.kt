@@ -53,8 +53,9 @@ internal class TorrentSearch(
     private val cache: AppCache,
 ) {
     private val client = client.newBuilder()
-        .callTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
+        // Short enough that mapping, AnimeTosho and the Nyaa fallback fit TORRENT_SOURCE_ATTEMPT_TIMEOUT_MS.
+        .callTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(12, TimeUnit.SECONDS)
         .build()
 
     suspend fun search(
@@ -64,11 +65,15 @@ internal class TorrentSearch(
         support: DecoderSupport,
         subtitleLanguage: String = "eng",
     ): List<TorrentCandidate> = coroutineScope {
+        // SeaDex needs no mapping, so it runs while the mapping is fetched.
+        val seaDex = async { soft("seadex") { seaDex(media.id, episode) } }
         val mapping = runCatching { episodeMap(media.id) }
-            .onFailure { DiagnosticsLog.throwable("Torrent ani.zip mapping failed id=${media.id}", it) }
+            .onFailure {
+                if (it is kotlinx.coroutines.CancellationException) throw it
+                DiagnosticsLog.throwable("Torrent ani.zip mapping failed id=${media.id}", it)
+            }
             .getOrNull()
         val eid = mapping?.episodeIds?.get(episode)
-        val seaDex = async { soft("seadex") { seaDex(media.id, episode) } }
         val byEpisode = async { if (eid != null) soft("animetosho-eid") { animeTosho("eid", eid, TorrentAccuracy.HIGH) } else emptyList() }
         val byAnime = async {
             val aid = mapping?.anidbAid ?: return@async emptyList()

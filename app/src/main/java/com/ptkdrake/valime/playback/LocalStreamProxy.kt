@@ -200,7 +200,7 @@ internal object LocalStreamProxy {
         val request = readRequest(input) ?: return respond(output, 400, "Bad Request")
         val entry = entries[request.token] ?: return respond(output, 404, "Not Found")
         if (com.ptkdrake.valime.playback.torrent.TorrentUris.isTorrent(entry.url)) {
-            relayTorrent(request, entry, output)
+            relayTorrent(request, entry, output) { connection.isClosed }
         } else {
             relay(request, entry, output)
         }
@@ -263,10 +263,11 @@ internal object LocalStreamProxy {
      * its pieces arrive. The head is only written once the file list is known, since until then
      * there is no length to state.
      */
-    private fun relayTorrent(request: ProxyRequest, entry: Entry, output: OutputStream) {
+    /** [closed] lets the piece waits end when the watchdog closes the socket, so the reader is released. */
+    private fun relayTorrent(request: ProxyRequest, entry: Entry, output: OutputStream, closed: () -> Boolean) {
         val torrentRequest = com.ptkdrake.valime.playback.torrent.TorrentUris.parse(entry.url)
             ?: return respond(output, 404, "Not Found")
-        val torrent = com.ptkdrake.valime.playback.torrent.TorrentEngine.open(torrentRequest)
+        val torrent = com.ptkdrake.valime.playback.torrent.TorrentEngine.open(torrentRequest, closed)
         torrent.readers.incrementAndGet()
         try {
             val total = torrent.length
@@ -280,12 +281,12 @@ internal object LocalStreamProxy {
             }
             respondHeaders(output, if (partial) 206 else 200, contentType, end - start + 1, extra)
             if (request.method == "HEAD") return
-            com.ptkdrake.valime.playback.torrent.TorrentEngine.openFile(torrent).use { file ->
+            com.ptkdrake.valime.playback.torrent.TorrentEngine.openFile(torrent, closed).use { file ->
                 val buffer = ByteArray(64 * 1024)
                 var position = start
                 while (position <= end) {
                     val wanted = minOf(buffer.size.toLong(), end - position + 1).toInt()
-                    val read = com.ptkdrake.valime.playback.torrent.TorrentEngine.read(torrent, file, position, buffer, 0, wanted)
+                    val read = com.ptkdrake.valime.playback.torrent.TorrentEngine.read(torrent, file, position, buffer, 0, wanted, closed)
                     if (read <= 0) break
                     output.write(buffer, 0, read)
                     position += read
