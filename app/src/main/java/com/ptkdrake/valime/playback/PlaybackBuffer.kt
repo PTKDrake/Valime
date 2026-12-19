@@ -10,6 +10,7 @@ import androidx.media3.exoplayer.analytics.PlayerId
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.TrackGroupArray
 import androidx.media3.exoplayer.trackselection.ExoTrackSelection
+import androidx.media3.exoplayer.upstream.Allocation
 import androidx.media3.exoplayer.upstream.Allocator
 import androidx.media3.exoplayer.upstream.DefaultAllocator
 import com.ptkdrake.valime.data.settings.PlaybackBufferSize
@@ -214,7 +215,7 @@ internal class AdjustableLoadControl(
 
     override fun onReleased(playerId: PlayerId) = delegate.onReleased(playerId)
 
-    override fun getAllocator(): Allocator = allocator
+    override fun getAllocator(playerId: PlayerId): Allocator = DelegateAllocator(playerId)
 
     override fun getBackBufferDurationUs(playerId: PlayerId): Long =
         delegate.getBackBufferDurationUs(playerId)
@@ -226,10 +227,62 @@ internal class AdjustableLoadControl(
         delegate.shouldContinueLoading(parameters)
 
     override fun shouldContinuePreloading(
+        playerId: PlayerId,
         timeline: Timeline,
         mediaPeriodId: MediaSource.MediaPeriodId,
         bufferedDurationUs: Long,
-    ): Boolean = delegate.shouldContinuePreloading(timeline, mediaPeriodId, bufferedDurationUs)
+    ): Boolean = delegate.shouldContinuePreloading(playerId, timeline, mediaPeriodId, bufferedDurationUs)
+
+    /**
+     * The allocator a player holds for its whole life. DefaultLoadControl counts each player's
+     * buffered bytes through the allocator it hands out, so this asks whichever delegate is current
+     * for one, and returns every allocation to the delegate that counted it: a buffer resize between
+     * episodes then neither strands the outgoing episode's bytes nor leaves the new delegate counting
+     * nothing.
+     */
+    private inner class DelegateAllocator(private val playerId: PlayerId) : Allocator {
+        private var owner: DefaultLoadControl? = null
+        private var current: Allocator? = null
+        private val owners = java.util.IdentityHashMap<Allocation, Allocator>()
+
+        private fun active(): Allocator {
+            val live = delegate
+            if (owner !== live || current == null) {
+                owner = live
+                // DefaultLoadControl hands out an allocator already bound to this player.
+                current = live.getAllocator(playerId)
+            }
+            return current!!
+        }
+
+        @Synchronized
+        override fun allocate(): Allocation {
+            val target = active()
+            return target.allocate().also { owners[it] = target }
+        }
+
+        @Synchronized
+        override fun release(allocation: Allocation) {
+            (owners.remove(allocation) ?: active()).release(allocation)
+        }
+
+        @Synchronized
+        override fun release(allocationNode: Allocator.AllocationNode) {
+            var node: Allocator.AllocationNode? = allocationNode
+            while (node != null) {
+                release(node.getAllocation())
+                node = node.next()
+            }
+        }
+
+        @Synchronized
+        override fun trim() = active().trim()
+
+        @Synchronized
+        override fun getTotalBytesAllocated(): Int = active().totalBytesAllocated
+
+        override fun getIndividualAllocationLength(): Int = allocator.individualAllocationLength
+    }
 
     override fun shouldStartPlayback(parameters: LoadControl.Parameters): Boolean =
         delegate.shouldStartPlayback(parameters)

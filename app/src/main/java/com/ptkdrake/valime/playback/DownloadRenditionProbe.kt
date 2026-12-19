@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.ptkdrake.valime.playback
 
 import android.content.Context
@@ -5,7 +7,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
-import androidx.media3.exoplayer.MetadataRetriever
+import androidx.media3.inspector.MetadataRetriever
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.TrackGroupArray
@@ -79,7 +81,10 @@ internal object DownloadRenditionProbe {
             .apply { if (stream.isHls) setMimeType(MimeTypes.APPLICATION_M3U8) }
             .build()
         val groups = withTimeoutOrNull(PROBE_TIMEOUT_MS) {
-            MetadataRetriever.retrieveMetadata(factory, item).awaitResult()
+            MetadataRetriever.Builder(context, item)
+                .setMediaSourceFactory(factory)
+                .build()
+                .use { it.retrieveTrackGroups().awaitResult() }
         } ?: return null
         return videoHeights(groups)
     }

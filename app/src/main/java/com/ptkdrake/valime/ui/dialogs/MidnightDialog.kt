@@ -1,5 +1,11 @@
 package com.ptkdrake.valime.ui.dialogs
 
+import androidx.compose.ui.focus.FocusTargetModifierNode
+import androidx.compose.ui.focus.Focusability
+import androidx.compose.ui.focus.getFocusedRect
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.node.DelegatingNode
+import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.res.stringResource
 import com.ptkdrake.valime.R
 import com.ptkdrake.valime.ui.theme.appCanvas
@@ -30,7 +36,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.onFocusedBoundsChanged
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -141,8 +146,7 @@ private fun ColumnScope.MidnightDialogFrame(
     val scroll = bodyScrollState ?: rememberScrollState()
     val onTv = LocalAppDeviceProfile.current.isTv
     var viewport by remember { mutableStateOf(0) }
-    var container by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    var cursor by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val focusProbe = remember { FocusedRectProbe() }
     // A caller-supplied state owns its opening position. Holding it at the opening cursor for six
     // frames can undo a quick D-pad move into the account charts (or a restored logout position).
     if (onTv && bodyScrollState == null) {
@@ -160,9 +164,15 @@ private fun ColumnScope.MidnightDialogFrame(
             //
             // Placed once, at a priority the container's own animation cannot interrupt, and then
             // never again: after this the cursor moving is what scrolls the body, as it should.
-            val target = snapshotFlow { openingScrollTarget(container, cursor, viewport, scroll) }
-                .filterNotNull()
-                .first()
+            // Asked each frame until the body is laid out and the cursor has landed in it; a body
+            // that never takes the cursor is left where it is.
+            var target: Int? = null
+            for (frame in 0 until OPENING_SCROLL_WAIT_FRAMES) {
+                withFrameNanos { }
+                target = openingScrollTarget(focusProbe.rect(), viewport, scroll)
+                if (target != null) break
+            }
+            if (target == null) return@LaunchedEffect
             scroll.scroll(MutatePriority.PreventUserInput) {
                 scrollBy((target - scroll.value).toFloat())
                 // Held for a few frames because the container's animation is queued, not
@@ -183,8 +193,7 @@ private fun ColumnScope.MidnightDialogFrame(
                 if (onTv) {
                     Modifier
                         .onSizeChanged { viewport = it.height }
-                        .onFocusedBoundsChanged { cursor = it }
-                        .onGloballyPositioned { container = it }
+                        .then(FocusedRectElement(focusProbe))
                 } else {
                     Modifier
                 },
@@ -200,22 +209,63 @@ private fun ColumnScope.MidnightDialogFrame(
 /** Frames the opening scroll is held for; long enough to outlast the container's own request. */
 private const val OPENING_SCROLL_HOLD_FRAMES = 6
 
+/** About two seconds of frames for the body to lay out and the cursor to land before giving up. */
+private const val OPENING_SCROLL_WAIT_FRAMES = 120
+
+/**
+ * Where the focused control inside a dialog body sits, in the body's viewport coordinates. Asked on
+ * demand: Compose no longer reports focused bounds as they change.
+ */
+private class FocusedRectProbe {
+    var node: FocusedRectNode? = null
+
+    fun rect(): Rect? = node?.focusedRect()
+}
+
+private class FocusedRectElement(private val probe: FocusedRectProbe) : ModifierNodeElement<FocusedRectNode>() {
+    override fun create() = FocusedRectNode(probe)
+
+    override fun update(node: FocusedRectNode) {
+        node.probe = probe
+        probe.node = node
+    }
+
+    override fun equals(other: Any?) = other is FocusedRectElement && other.probe === probe
+
+    override fun hashCode() = System.identityHashCode(probe)
+}
+
+/**
+ * A focus target the cursor can never land on, so it groups the body's controls without being a
+ * stop of its own, and can say where the one holding the cursor is.
+ */
+private class FocusedRectNode(var probe: FocusedRectProbe) : DelegatingNode() {
+    private val target = delegate(FocusTargetModifierNode(focusability = Focusability.Never))
+
+    override fun onAttach() {
+        probe.node = this
+    }
+
+    override fun onDetach() {
+        if (probe.node === this) probe.node = null
+    }
+
+    fun focusedRect(): Rect? = target.getFocusedRect()
+}
+
 /**
  * The smallest scroll that shows the focused control, or null while the body is still being laid
  * out. Smallest rather than nearest: the head of a dialog body is text, not a control, so anything
  * more than the minimum scrolls reading matter out of reach of a remote.
  */
 private fun openingScrollTarget(
-    container: LayoutCoordinates?,
-    cursor: LayoutCoordinates?,
+    focused: Rect?,
     viewport: Int,
     scroll: ScrollState,
 ): Int? {
-    if (container == null || cursor == null || viewport <= 0) return null
-    if (!container.isAttached || !cursor.isAttached) return null
+    if (focused == null || viewport <= 0) return null
     if (scroll.maxValue == Int.MAX_VALUE) return null
-    val bottom = container.localBoundingBoxOf(cursor, clipBounds = false).bottom
-    return (scroll.value + bottom.toInt() - viewport).coerceIn(0, scroll.maxValue)
+    return (scroll.value + focused.bottom.toInt() - viewport).coerceIn(0, scroll.maxValue)
 }
 
 /**
