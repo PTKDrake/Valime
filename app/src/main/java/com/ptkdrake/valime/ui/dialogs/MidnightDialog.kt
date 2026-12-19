@@ -74,6 +74,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -587,6 +588,11 @@ fun MidnightMediaHeader(
     modifier: Modifier = Modifier,
     artworkUrl: String? = null,
 ) {
+    // A phone on its side is about 360dp tall, and this header is pinned above the scrolling body:
+    // the 76dp cover left a download or list sheet one row to scroll in. The title already names it.
+    val shortWindow = !LocalAppDeviceProfile.current.isTv && LocalConfiguration.current.screenHeightDp < 480
+    @Suppress("NAME_SHADOWING")
+    val artworkUrl = artworkUrl.takeUnless { shortWindow }
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
