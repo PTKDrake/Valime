@@ -328,7 +328,7 @@ private fun AdultBadge(modifier: Modifier = Modifier) {
 /** AniList's community score on a poster, shared by every media card presentation. */
 @Composable
 fun RatingBadge(score: Int, modifier: Modifier = Modifier) {
-    ScoreTag("$score%", stringResource(R.string.shell_rated_percent, score), modifier)
+    ScoreTag(formatScorePercent(score, appLocale()), stringResource(R.string.shell_rated_percent, score), modifier)
 }
 
 /**

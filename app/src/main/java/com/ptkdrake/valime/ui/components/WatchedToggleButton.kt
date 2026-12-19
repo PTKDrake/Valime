@@ -1,7 +1,17 @@
 package com.ptkdrake.valime.ui.components
 
 import android.widget.Toast
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
@@ -173,11 +183,16 @@ fun WatchedToggleButton(
     // content colour is not guaranteed to be legible.
     tint: Color = LocalContentColor.current,
     markEntry: WatchlistEntry? = null,
+    /**
+     * Drawn as a labelled toggle button ("Watched", filled once marked) instead of a bare eye. The
+     * phone detail page uses it: an unlabelled eye beside "Add to list" did not say what it does.
+     */
+    labeled: Boolean = false,
 ) {
     if (!watchedToggleAvailable(anilistId)) return
     val service = AccountService.active
     if (service == null) {
-        if (markEntry != null) LocalWatchedEye(anilistId, totalEpisodes, markEntry, modifier, iconSize, tint)
+        if (markEntry != null) LocalWatchedEye(anilistId, totalEpisodes, markEntry, modifier, iconSize, tint, labeled)
         return
     }
     val remoteStatuses by LibraryStore.remoteStatuses.collectAsState()
@@ -186,11 +201,15 @@ fun WatchedToggleButton(
     val context = LocalContext.current
     var busy by remember(anilistId) { mutableStateOf(false) }
 
-    val fill = rememberFocusFill()
-    IconButton(
-        colors = fill.iconButtonColors(),
+    WatchedToggleControl(
+        watched = watched,
+        busy = busy,
+        labeled = labeled,
+        iconSize = iconSize,
+        tint = tint,
+        modifier = modifier,
         onClick = {
-            if (busy) return@IconButton
+            if (busy) return@WatchedToggleControl
             busy = true
             val target = !watched
             DiagnosticsLog.event(
@@ -241,6 +260,76 @@ fun WatchedToggleButton(
                 busy = false
             }
         },
+    )
+}
+
+/**
+ * The detail page's watched control in either form: the bare eye, or (with [labeled]) an outlined
+ * "Watched" button that fills in once the title is marked. The label stays the same word in both
+ * states — the fill and the eye carry the state, and the spoken state description says it.
+ */
+@Composable
+private fun WatchedToggleControl(
+    watched: Boolean,
+    busy: Boolean,
+    labeled: Boolean,
+    iconSize: Dp,
+    tint: Color,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    val actionLabel = if (watched) stringResource(R.string.shell_mark_as_not_watched) else stringResource(R.string.shell_mark_as_watched)
+    val fill = rememberFocusFill()
+    if (labeled) {
+        val stateLabel = if (watched) stringResource(R.string.review_detail_watched_state_on) else stringResource(R.string.review_detail_watched_state_off)
+        val shape = RoundedCornerShape(24.dp)
+        val semanticsModifier = Modifier.semantics {
+            stateDescription = stateLabel
+        }
+        val content: @Composable RowScope.() -> Unit = {
+            if (busy) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = LocalContentColor.current,
+                )
+            } else {
+                Icon(
+                    imageVector = if (watched) Icons.Filled.Visibility else Icons.Outlined.Visibility,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Text(
+                stringResource(R.string.review_detail_watched),
+                modifier = Modifier.padding(start = 6.dp),
+                maxLines = 1,
+            )
+        }
+        if (watched) {
+            FilledTonalButton(
+                onClick = onClick,
+                enabled = !busy,
+                colors = fill.buttonColors(ButtonDefaults.filledTonalButtonColors()),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                modifier = modifier.focusFill(fill, shape).then(semanticsModifier),
+                content = content,
+            )
+        } else {
+            OutlinedButton(
+                onClick = onClick,
+                enabled = !busy,
+                colors = fill.buttonColors(ButtonDefaults.outlinedButtonColors()),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                modifier = modifier.focusFill(fill, shape).then(semanticsModifier),
+                content = content,
+            )
+        }
+        return
+    }
+    IconButton(
+        colors = fill.iconButtonColors(),
+        onClick = onClick,
         enabled = !busy,
         modifier = modifier.focusFill(fill, CircleShape),
     ) {
@@ -253,7 +342,7 @@ fun WatchedToggleButton(
         } else {
             Icon(
                 imageVector = if (watched) Icons.Filled.Visibility else Icons.Outlined.Visibility,
-                contentDescription = if (watched) stringResource(R.string.shell_mark_as_not_watched) else stringResource(R.string.shell_mark_as_watched),
+                contentDescription = actionLabel,
                 tint = fill.content(tint),
                 modifier = Modifier.size(iconSize),
             )
@@ -270,12 +359,17 @@ private fun LocalWatchedEye(
     modifier: Modifier,
     iconSize: Dp,
     tint: Color,
+    labeled: Boolean,
 ) {
     val entries by LocalWatchedStore.entries.collectAsState()
     val watched = entries.any { it.anilistId == anilistId }
-    val fill = rememberFocusFill()
-    IconButton(
-        colors = fill.iconButtonColors(),
+    WatchedToggleControl(
+        watched = watched,
+        busy = false,
+        labeled = labeled,
+        iconSize = iconSize,
+        tint = tint,
+        modifier = modifier,
         onClick = {
             LocalWatchedStore.setWatched(
                 WatchedEntry(
@@ -289,13 +383,5 @@ private fun LocalWatchedEye(
                 watched = !watched,
             )
         },
-        modifier = modifier.focusFill(fill, CircleShape),
-    ) {
-        Icon(
-            imageVector = if (watched) Icons.Filled.Visibility else Icons.Outlined.Visibility,
-            contentDescription = if (watched) stringResource(R.string.shell_mark_as_not_watched) else stringResource(R.string.shell_mark_as_watched),
-            tint = fill.content(tint),
-            modifier = Modifier.size(iconSize),
-        )
-    }
+    )
 }

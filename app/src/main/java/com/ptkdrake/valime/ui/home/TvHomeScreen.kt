@@ -699,7 +699,7 @@ private fun TvHero(
 private fun TvHeroMetadata(media: Media) {
     val res = LocalResources.current
     val cells = buildList {
-        media.averageScore?.takeIf { it > 0 }?.let { add("score" to "$it%") }
+        media.averageScore?.takeIf { it > 0 }?.let { add("score" to com.ptkdrake.valime.ui.components.formatScorePercent(it, res)) }
         media.format?.let { add("text" to tvFormatLabel(res, it)) }
         (media.seasonYear ?: media.startDate?.year)?.let { add("text" to it.toString()) }
         media.duration?.takeIf { it > 0 }?.let { add("text" to res.getString(R.string.browse_minutes_compact, it)) }

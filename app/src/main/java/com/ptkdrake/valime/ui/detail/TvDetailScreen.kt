@@ -135,6 +135,13 @@ import com.ptkdrake.valime.ui.adaptive.rememberFocusFill
 import com.ptkdrake.valime.ui.adaptive.tvFocusHandoff
 import com.ptkdrake.valime.ui.adaptive.tvFocusTarget
 import com.ptkdrake.valime.ui.components.compactMemberCount
+import com.ptkdrake.valime.ui.components.appLocale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.ptkdrake.valime.ui.components.formatLocalDate
+import com.ptkdrake.valime.ui.components.formatLocalTime
+import com.ptkdrake.valime.ui.components.formatScorePercent
+import com.ptkdrake.valime.ui.components.formatWeekdayAndDay
 import com.ptkdrake.valime.ui.components.AnimeListActionsDialog
 import com.ptkdrake.valime.ui.components.BulkDownloadStatus
 import com.ptkdrake.valime.ui.components.EpisodeArtwork
@@ -163,7 +170,6 @@ import com.ptkdrake.valime.ui.components.orderEpisodeBlocks
 import com.ptkdrake.valime.ui.components.orderEpisodes
 import com.ptkdrake.valime.ui.components.toggleEpisodeWatched
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.launch
@@ -995,7 +1001,7 @@ private fun TvFocusedEpisodeSummary(
             if (airsAt != null) {
                 add(tvEpisodeAirTime(res, airsAt))
             } else {
-                tvEpisodeAirDate(episode.airDate)?.let { add(if (unaired) res.getString(R.string.browse_detail_airs_date, it) else it) }
+                tvEpisodeAirDate(episode.airDate, appLocale())?.let { add(if (unaired) res.getString(R.string.browse_detail_airs_date, it) else it) }
             }
             episode.runtime?.takeIf { it > 0 }?.let { add(res.getString(R.string.browse_detail_minutes, it)) }
             if (episode.filler) add(res.getString(R.string.browse_tv_filler))
@@ -1020,7 +1026,7 @@ private fun TvFocusedEpisodeSummary(
                         modifier = Modifier.size(14.dp),
                     )
                     Text(
-                        text = tvEpisodeRating(rating),
+                        text = tvEpisodeRating(rating, appLocale()),
                         color = Color.White,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
@@ -1064,19 +1070,23 @@ private fun TvSeasonSummary(
             horizontalArrangement = Arrangement.spacedBy(11.dp),
         ) {
             season.averageScore?.takeIf { it > 0 }?.let { score ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        // AniList publishes a percentage; a ten-point score is what a viewer reads.
-                        text = tvEpisodeRating(score / 10.0),
-                        color = Color.White,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
+                // The one score form the app uses everywhere: a star, then AniList's percentage.
+                val scoreDescription = stringResource(R.string.shell_rated_percent, score)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = scoreDescription },
+                ) {
                     Icon(
                         Icons.Default.Star,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 4.dp).size(16.dp),
+                        modifier = Modifier.padding(end = 4.dp).size(18.dp),
+                    )
+                    Text(
+                        text = formatScorePercent(score, appLocale()),
+                        color = Color.White,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
                     )
                 }
             }
@@ -1094,7 +1104,7 @@ private fun TvSeasonSummary(
                         modifier = Modifier.padding(end = 5.dp).size(18.dp),
                     )
                     Text(
-                        text = compactMemberCount(members),
+                        text = compactMemberCount(members, appLocale()),
                         color = Color.White,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
@@ -1280,7 +1290,7 @@ private fun tvEpisodeCardNumber(episode: EpisodeItem): String {
 }
 
 /** One episode score as a viewer reads it: one decimal, never a trailing zero's worth of noise. */
-private fun tvEpisodeRating(rating: Double): String = String.format(Locale.US, "%.1f", rating)
+private fun tvEpisodeRating(rating: Double, locale: Locale): String = String.format(locale, "%.1f", rating)
 
 /**
  * A catalogue air date as a day a viewer recognises, or null when there is nothing usable to read.
@@ -1288,22 +1298,21 @@ private fun tvEpisodeRating(rating: Double): String = String.format(Locale.US, "
  * The catalogues write two shapes for the same field — `2016-04-04` and `2024-10-02T00:00:00+00:00`
  * — so only the leading day is parsed; see `episodeAirDate`, which has the same problem.
  */
-private fun tvEpisodeAirDate(raw: String?): String? {
+private fun tvEpisodeAirDate(raw: String?, locale: Locale): String? {
     val day = raw?.trim()?.take(10)?.takeIf { it.length == 10 } ?: return null
     val parsed = runCatching { LocalDate.parse(day) }.getOrNull() ?: return null
-    return parsed.format(TV_EPISODE_DATE_FORMAT)
+    return formatLocalDate(parsed, locale)
 }
-
-private val TV_EPISODE_DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US)
 
 /** "Airs Sat, Oct 3 at 1:30 AM", or "Aired at 1:30 AM" once it has gone out, on the device's clock. */
 private fun tvEpisodeAirTime(res: Resources, airsAt: Long): String {
     val zoned = java.time.Instant.ofEpochSecond(airsAt).atZone(java.time.ZoneId.systemDefault())
-    val time = zoned.format(DateTimeFormatter.ofPattern("h:mm a", Locale.US))
+    val locale = res.appLocale()
+    val time = formatLocalTime(zoned.toLocalDateTime(), locale)
     return if (airsAt > System.currentTimeMillis() / 1000) {
         res.getString(
             R.string.browse_tv_airs_on_at,
-            zoned.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US)),
+            formatWeekdayAndDay(zoned.toLocalDate(), locale),
             time,
         )
     } else {
@@ -1960,7 +1969,7 @@ private fun TvDetailMetadata(
 ) {
     val res = LocalResources.current
     val cells = buildList {
-        info.averageScore?.takeIf { it > 0 }?.let { add("score" to "$it%") }
+        info.averageScore?.takeIf { it > 0 }?.let { add("score" to formatScorePercent(it, res)) }
         info.format?.let { add("text" to tvDetailPretty(res, it)) }
         (info.seasonYear ?: info.startDate?.year)?.let { add("text" to it.toString()) }
         info.duration?.takeIf { it > 0 }?.let { add("text" to res.getString(R.string.browse_minutes_compact, it)) }
