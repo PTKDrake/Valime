@@ -87,6 +87,9 @@ fun AnimeCard(
         AnimeListActionsDialog(
             anilistId = media.id,
             title = shownTitle,
+            // The heading is the app-language title; a list row keeps AniList's own, as every other
+            // save does, so switching language never leaves a stale translation in My List.
+            storedTitle = media.title.preferred,
             cover = media.coverImage.best,
             metadata = listOfNotNull(
                 media.format?.replace('_', ' '),
