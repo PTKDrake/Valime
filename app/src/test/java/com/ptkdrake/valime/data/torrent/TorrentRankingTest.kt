@@ -2,6 +2,7 @@ package com.ptkdrake.valime.data.torrent
 
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -125,5 +126,69 @@ class TorrentRankingTest {
         assertEquals(1, nyaa.size)
         assertEquals("[G] Show - 03 [1080p] & more", nyaa.single().title)
         assertEquals((1.5 * (1L shl 30)).toLong(), nyaa.single().sizeBytes)
+    }
+
+    private val nekoShow = """
+        {"data":{"media":{"id":"s1477","episodes":[
+          {"id":1,"season":0,"episode":1},
+          {"id":10,"season":1,"episode":10},
+          {"id":34,"season":2,"episode":10},
+          {"id":46,"season":3,"episode":10}
+        ],"anilist":{"entries":[
+          {"season":1,"src_start":1,"src_end":24,"dst_start":1,"dst_end":24,"ratio":null,"anilist_id":161645},
+          {"season":2,"src_start":1,"src_end":24,"dst_start":1,"dst_end":24,"ratio":null,"anilist_id":176301},
+          {"season":3,"src_start":1,"src_end":12,"dst_start":1,"dst_end":12,"ratio":null,"anilist_id":195516}
+        ]}},"results":[]}}
+    """.trimIndent()
+
+    @Test
+    fun `nekoBT maps an AniList entry to its own season`() {
+        val show = Json.parseToJsonElement(nekoShow)
+        assertEquals(NekoBtEpisode("s1477", "34"), nekoBtEpisode(show, anilistId = 176301, episode = 10))
+        assertEquals(NekoBtEpisode("s1477", "46"), nekoBtEpisode(show, anilistId = 195516, episode = 10))
+        assertNull(nekoBtEpisode(show, anilistId = 195516, episode = 13))
+    }
+
+    @Test
+    fun `nekoBT without a mapping table only matches a single-season show`() {
+        val single = Json.parseToJsonElement(
+            """{"data":{"media":{"id":"s12467","episodes":[{"id":558881,"season":1,"episode":10}]}}}""",
+        )
+        assertEquals(NekoBtEpisode("s12467", "558881"), nekoBtEpisode(single, anilistId = 207191, episode = 10))
+        val unmapped = Json.parseToJsonElement(nekoShow.replace("\"anilist_id\"", "\"other_id\""))
+        assertNull(nekoBtEpisode(unmapped, anilistId = 176301, episode = 10))
+    }
+
+    @Test
+    fun `nekoBT releases keep the requested episode and drop its tag suffix`() {
+        val answer = Json.parseToJsonElement(
+            """
+            {"data":{"results":[
+              {"title":null,"auto_title":"[Erai-raws] Show - 10 [1080p] {Tags:OTL;A=ja;}","infohash":"${"A".repeat(40)}",
+               "magnet":null,"media_episode_ids":["558881"],"seeders":"76","leechers":"2","filesize":"919880765","uploaded_at":1797262718673},
+              {"title":"[Group] Show (Batch)","infohash":"${"b".repeat(40)}","media_episode_ids":["558880","558881"],"seeders":"5"},
+              {"title":"[Group] Show - 11","infohash":"${"c".repeat(40)}","media_episode_ids":["558882"],"seeders":"9"}
+            ]}}
+            """.trimIndent(),
+        )
+        val releases = parseNekoBt(answer, "558881")
+        assertEquals(listOf("a".repeat(40), "b".repeat(40)), releases.map { it.infoHash })
+        assertEquals("[Erai-raws] Show - 10 [1080p]", releases[0].title)
+        assertEquals(76, releases[0].seeders)
+        assertEquals(1797262718L, releases[0].publishedAtEpochSec)
+        assertEquals(TorrentAccuracy.HIGH, releases[0].accuracy)
+        assertEquals(TorrentAccuracy.MEDIUM, releases[1].accuracy)
+    }
+
+    @Test
+    fun `TsukiHime releases have no seed count`() {
+        val answer = Json.parseToJsonElement(
+            """{"results":[{"name":"[ASW] Show - 10 [1080p HEVC]","btih":"${"D".repeat(40)}","totalsize":400000000,"source_date":1797000000},{"name":"broken","btih":"xyz"}]}""",
+        )
+        val releases = parseTsukiHime(answer)
+        assertEquals(1, releases.size)
+        assertEquals("d".repeat(40), releases[0].infoHash)
+        assertNull(releases[0].seeders)
+        assertTrue(releases[0].magnet.startsWith("magnet:?xt=urn:btih:" + "d".repeat(40)))
     }
 }
