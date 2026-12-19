@@ -418,6 +418,8 @@ private const val KEYBOARD_FOCUS_WAIT_MS = 1_500L
  */
 private const val KEYBOARD_RETRY_DELAY_MS = 250L
 
+// Plain EditText on purpose: hosted in Compose, no AppCompat theme.
+@android.annotation.SuppressLint("AppCompatCustomView")
 private class SafeTvEditText(context: Context) : EditText(context) {
     /**
      * True only while the IME is building an input connection.

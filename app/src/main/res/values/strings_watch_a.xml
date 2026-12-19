@@ -123,7 +123,7 @@
     <string name="watch_a_stay">Stay</string>
     <string name="watch_a_already_refreshing">Already refreshing…</string>
     <string name="watch_a_refreshing">Refreshing episodes and servers…</string>
-    <string name="watch_a_finding_source">Finding a source for this episode.\nThe first playable server starts now; more options are checked after playback begins.</string>
+    <string name="watch_a_finding_source">Finding a source…</string>
     <string name="watch_a_press_back_exit">Press Back again to exit</string>
     <string name="watch_a_opening_external">Opening in external video player…</string>
     <string name="watch_a_next_season">next season</string>

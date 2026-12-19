@@ -450,6 +450,8 @@ class MainActivity : FragmentActivity() {
         DiagnosticsLog.event("MainActivity.onPause")
     }
 
+    // Lint false positive: this overrides the platform Activity method.
+    @android.annotation.SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // Volume stays live: the video intro plays with sound.
         val volume = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP ||

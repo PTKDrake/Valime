@@ -518,6 +518,9 @@ class AnivexaClient(
     private val hStream = HStreamProvider(providerClient, json, cache)
     private val onePace = OnePaceProvider(providerClient, json, cache)
     private val rift = RiftProvider(context, providerClient, json)
+    // Not providerClient: AnimeTosho's per-anime feed and SeaDex's file lists outgrow its response
+    // cap, and nothing here needs the Cloudflare retry.
+    private val torrent = com.ptkdrake.valime.data.torrent.TorrentProvider(context, client, json, cache)
 
     /**
      * The Bangumi subject behind [media], or null when the join never placed it.
@@ -666,6 +669,7 @@ class AnivexaClient(
         providers: List<String> = ProviderCatalog.enabledProviders(
             ProviderCatalog.anivexaProvidersFor(
                 com.ptkdrake.valime.data.settings.SettingsStore.hideAdultContent.value,
+                includeTorrent = com.ptkdrake.valime.data.settings.SettingsStore.torrentStreaming.value,
             ),
             com.ptkdrake.valime.data.settings.SettingsStore.disabledProviders.value,
         ),
@@ -921,6 +925,7 @@ class AnivexaClient(
             "hanime" -> hanime.sources(media, request.episode)
             "hentaihaven" -> hentaiHaven.sources(media, request.episode)
             "hstream" -> hStream.sources(media, request.episode)
+            ProviderCatalog.TORRENT -> torrent.sources(media, request.episode)
             else -> error("Unsupported native provider: ${request.provider}")
         }
     }
@@ -1214,6 +1219,7 @@ class AnivexaClient(
         "hanime" -> hanime.episodeAvailability(media)
         "hentaihaven" -> hentaiHaven.episodeAvailability(media)
         "hstream" -> hStream.episodeAvailability(media)
+        ProviderCatalog.TORRENT -> torrent.episodeAvailability(count)
         else -> error("Unsupported native provider catalog: $provider")
     }
 

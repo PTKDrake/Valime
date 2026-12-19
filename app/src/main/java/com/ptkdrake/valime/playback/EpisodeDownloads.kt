@@ -521,6 +521,8 @@ object EpisodeDownloads {
     fun canDownload(stream: StreamItem?): Boolean =
         stream != null &&
             !stream.isEmbed &&
+            // A torrent episode is read out of the swarm session, not fetched from a URL.
+            !com.ptkdrake.valime.playback.torrent.TorrentUris.isTorrent(stream.url) &&
             (stream.isHls || stream.isDirectFile())
 
     /**

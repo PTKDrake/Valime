@@ -125,6 +125,15 @@ class MiruroApp : Application(), ImageLoaderFactory {
             com.ptkdrake.valime.data.remote.CloudflareClearanceStore.init(this, startupScope)
         }
         diagnosticsStep("AppGraph.init") { AppGraph.init(this) }
+        diagnosticsStep("TorrentEngine.init") {
+            com.ptkdrake.valime.playback.torrent.TorrentEngine.apply {
+                init(this@MiruroApp)
+                uploadLimitBytesPerSecond = {
+                    com.ptkdrake.valime.data.settings.SettingsStore.torrentUploadLimit.value.bytesPerSecond
+                }
+                cacheLimitBytes = { com.ptkdrake.valime.data.settings.SettingsStore.torrentCacheSize.value.bytes }
+            }
+        }
         diagnosticsStep("LibraryStore.init") { LibraryStore.init(this) }
         diagnosticsStep("SearchHistoryStore.init") { com.ptkdrake.valime.data.library.SearchHistoryStore.init(this) }
         diagnosticsStep("NetworkIdentity.init") { com.ptkdrake.valime.data.NetworkIdentity.init(this) }

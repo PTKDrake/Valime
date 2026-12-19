@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title_torrent">Torrent streaming</string>
+    <string name="settings_desc_torrent">Find and play episodes from torrents (AnimeTosho, SeaDex, Nyaa).</string>
+    <string name="settings_title_torrent_wifi">Torrents on Wi-Fi only</string>
+    <string name="settings_desc_torrent_wifi">Don\'t use torrents on mobile data.</string>
+    <string name="settings_title_torrent_upload">Torrent upload speed</string>
+    <string name="settings_explain_torrent_upload">Limits how fast you share while watching. Too low can slow down loading.</string>
+    <string name="settings_title_torrent_resolution">Torrent resolution</string>
+    <string name="settings_explain_torrent_resolution">Releases at this resolution come first.</string>
+    <string name="settings_title_torrent_cache">Torrent cache</string>
+    <string name="settings_explain_torrent_cache">How much space watched episodes can take.</string>
+    <string name="settings_title_torrent_clear">Clear torrent cache</string>
+    <string name="settings_desc_torrent_clear">Delete saved torrent episodes.</string>
+    <string name="torrent_upload_minimal">Minimal · 16 KB/s</string>
+    <string name="torrent_upload_low">Low · 128 KB/s</string>
+    <string name="torrent_upload_high">High · 1 MB/s</string>
+    <string name="torrent_upload_unlimited">Unlimited</string>
+    <string name="torrent_resolution_any">Any</string>
+    <string name="watch_torrent_finding_peers">Finding peers…</string>
+    <string name="watch_torrent_status">%1$d peers · %2$s/s</string>
+    <string name="watch_torrent_releases">Releases</string>
+    <plurals name="watch_torrent_seeds">
+        <item quantity="one">%d seed</item>
+        <item quantity="other">%d seeds</item>
+    </plurals>
+    <string name="watch_torrent_seeds_unknown">Seeds unknown</string>
+    <string name="source_filter_stream">Stream</string>
+    <string name="source_filter_torrent">Torrent</string>
+    <string name="source_filter_sub">Sub</string>
+    <string name="source_filter_dub">Dub</string>
+    <string name="source_filter_search">Search by name</string>
+    <string name="source_filter_empty">No source matches these filters</string>
+    <string name="source_filter_name">Name</string>
+    <string name="source_filter_clear_search">Clear search</string>
+    <string name="source_filter_reset">Clear filters</string>
+    <string name="source_variant_softsub">Softsub</string>
+    <string name="source_variant_hardsub">Hardsub</string>
+    <plurals name="source_more_releases">
+        <item quantity="one">Show %d more release</item>
+        <item quantity="other">Show %d more releases</item>
+    </plurals>
+    <string name="settings_title_default_source_kind">Default source type</string>
+    <string name="settings_explain_default_source_kind">Used when you haven\'t picked a server. Torrent and All turn on torrent streaming.</string>
+    <string name="source_kind_stream">Streams</string>
+    <string name="source_kind_torrent">Torrent</string>
+    <string name="source_kind_all">All</string>
+    <string name="source_kind_stream_desc">Online servers only.</string>
+    <string name="source_kind_torrent_desc">Torrent first.</string>
+    <string name="source_kind_all_desc">Both.</string>
+    <string name="source_variant_dual">Sub + Dub</string>
+    <string name="settings_desc_default_source_kind">Used when you haven\'t picked a server.</string>
+</resources>

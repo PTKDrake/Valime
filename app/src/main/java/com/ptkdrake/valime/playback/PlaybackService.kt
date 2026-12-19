@@ -280,14 +280,16 @@ class PlaybackService : MediaSessionService() {
         // KwikPlaylistDataSource sits outermost so it sees a finished playlist whatever produced
         // it, and it only rewrites one that is unmistakably Kwik's — see its own notes for why an
         // implicit IV is wrong there and how quietly it fails.
+        // Torrent episodes (valime-torrent://) leave the chain here, before any HTTP stack or cache:
+        // their bytes are already on disk and a read must be allowed to wait for a piece.
         val playbackDataSource = DataSource.Factory {
-            KwikPlaylistDataSource(
+            com.ptkdrake.valime.playback.torrent.TorrentRoutingDataSource(KwikPlaylistDataSource(
                 UniqueStreamKeyDataSource(
                     FlixcloudPlaylistDataSource(localAwareDataSource.createDataSource()) {
                         activePlaylistKey
                     },
                 ) { activePlaylistKey },
-            )
+            ))
         }
 
         // Constrained phones can hit the same playback heap ceiling as Fire TV, so the automatic

@@ -442,142 +442,153 @@ internal fun PlayerControlsScaffold(
         val density = LocalDensity.current
         // The bar's measured height above its own bottom edge — the same anchor handed to the host.
         var seekAnchor by remember { mutableStateOf(0.dp) }
-        var transportHeight by remember { mutableStateOf(0.dp) }
-        Row(
-            // Rises out of the band the host floats the skip button in, just above the seek bar.
-            // Centred in the frame, the row came down level with it and "Skip Intro" covered "Next
-            // episode"; see transportRowBottomPadding for why that is measured and not tiered.
-            modifier = Modifier
-                .align(Alignment.Center)
-                .padding(
-                    bottom = transportRowBottomPadding(
-                        frameHeight = maxHeight,
-                        rowHeight = transportHeight,
-                        seekAnchor = seekAnchor,
-                        compactHeight = compactHeight,
-                        actionHeight = skipActionHeight(compactHeight),
-                    ),
-                )
-                .onSizeChanged { transportHeight = with(density) { it.height.toDp() } },
-            horizontalArrangement = Arrangement.spacedBy(metrics.centerGap),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PlayerControlIconButton(stringResource(R.string.watch_b_previous_episode), Icons.Default.SkipPrevious, enabled = hasPrevious, onClick = onPrevious)
-            PlayerControlIconButton(stringResource(R.string.watch_b_rewind_10), Icons.Default.FastRewind, onClick = onRewind)
-            // Play/pause keeps the accent — it and the seek bar are the only things that carry it.
-            val extraFocus1 = rememberFocusFill()
-            IconButton(
-                colors = extraFocus1.iconButtonColors(IconButtonDefaults.iconButtonColors()),
-                onClick = onPlayPause,
-                modifier = Modifier
-                    .size(metrics.playButtonSize)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.24f), CircleShape)
-                    .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape).focusFill(extraFocus1, CircleShape),
-            ) {
-                Icon(
-                    painter = painterResource(
-                        if (isPlaying) R.drawable.ic_player_pause else R.drawable.ic_player_play,
-                    ),
-                    contentDescription = if (isPlaying) stringResource(R.string.watch_b_pause) else stringResource(R.string.watch_b_play),
-                    tint = extraFocus1.content(Color.White),
-                    modifier = Modifier.size(metrics.playGlyphSize),
-                )
-            }
-            PlayerControlIconButton(stringResource(R.string.watch_b_forward_10), Icons.Default.FastForward, onClick = onForward)
-            PlayerControlIconButton(stringResource(R.string.watch_b_next_episode), Icons.Default.SkipNext, enabled = hasNext, onClick = onNext)
-        }
-        // Everything the bar can show — the time row and both icon rows, including the icons that
-        // only some sources contribute — hangs below the seek slider, so the reported anchor drops
-        // the bar's top padding and measures from the slider down. An action cleared of the slider
-        // is cleared of every control underneath it, whichever of them happen to be on screen.
         val barTopPadding = metrics.barTopPadding
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .onSizeChanged {
-                    seekAnchor = controlsSeekAnchorFor(with(density) { it.height.toDp() }, barTopPadding)
-                    onSeekAnchorChanged(seekAnchor)
-                }
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        .32f to Color.Black.copy(alpha = 0.68f),
-                        1f to Color.Black.copy(alpha = 0.94f),
-                    ),
-                )
-                // The picture keeps the camera hole (see PlayerSystemBarsEffect); the seek bar and
-                // the buttons under it do not have to share it. The scrim above is left full-bleed
-                // so the inset does not read as a gap in the gradient.
-                .displayCutoutPadding()
-                .padding(
-                    start = metrics.horizontalPadding,
-                    end = metrics.horizontalPadding,
-                    top = barTopPadding,
-                    bottom = 8.dp,
-                ),
-        ) {
-            PlayerSeekBar(
-                positionMs = positionMs,
-                durationMs = durationMs,
-                bufferedPositionMs = bufferedPositionMs,
-                onSeek = onSeek,
-                onInteract = onInteract,
-                onScrubChange = { scrubbedMs -> scrubPositionMs = scrubbedMs },
-                markers = markers,
-                trackHeight = metrics.seekTrackHeight,
-                touchHeight = metrics.seekTouchHeight,
-            )
-            val shownMs = scrubPositionMs ?: positionMs
-            if (compactHeight) {
+        val frameHeight = maxHeight
+        val skipHeight = skipActionHeight(compactHeight)
+        // The transport row's place depends on the bar's height, so both are measured and placed in
+        // one pass; measuring the bar after the fact put the row low for a frame, then moved it up.
+        Layout(
+            modifier = Modifier.fillMaxSize(),
+            content = {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    // Rises out of the band the host floats the skip button in, just above the seek bar.
+                    // Centred in the frame, the row came down level with it and "Skip Intro" covered "Next
+                    // episode"; see transportRowBottomPadding for why that is measured and not tiered.
+                    modifier = Modifier,
+                    horizontalArrangement = Arrangement.spacedBy(metrics.centerGap),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CompositionLocalProvider(LocalPlayerLayoutMetrics provides metrics) {
-                            bottomLeftIcons()
-                        }
-                        PlayerTimePill(formatPlayerTime(shownMs), fontSize = metrics.timeTextSize)
+                    PlayerControlIconButton(stringResource(R.string.watch_b_previous_episode), Icons.Default.SkipPrevious, enabled = hasPrevious, onClick = onPrevious)
+                    PlayerControlIconButton(stringResource(R.string.watch_b_rewind_10), Icons.Default.FastRewind, onClick = onRewind)
+                    // Play/pause keeps the accent — it and the seek bar are the only things that carry it.
+                    val extraFocus1 = rememberFocusFill()
+                    IconButton(
+                        colors = extraFocus1.iconButtonColors(IconButtonDefaults.iconButtonColors()),
+                        onClick = onPlayPause,
+                        modifier = Modifier
+                            .size(metrics.playButtonSize)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.24f), CircleShape)
+                            .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape).focusFill(extraFocus1, CircleShape),
+                    ) {
+                        Icon(
+                            painter = painterResource(
+                                if (isPlaying) R.drawable.ic_player_pause else R.drawable.ic_player_play,
+                            ),
+                            contentDescription = if (isPlaying) stringResource(R.string.watch_b_pause) else stringResource(R.string.watch_b_play),
+                            tint = extraFocus1.content(Color.White),
+                            modifier = Modifier.size(metrics.playGlyphSize),
+                        )
                     }
-                    PlayerActionRow {
-                        CompositionLocalProvider(LocalPlayerLayoutMetrics provides metrics) {
-                            bottomRightIcons()
-                        }
-                    }
+                    PlayerControlIconButton(stringResource(R.string.watch_b_forward_10), Icons.Default.FastForward, onClick = onForward)
+                    PlayerControlIconButton(stringResource(R.string.watch_b_next_episode), Icons.Default.SkipNext, enabled = hasNext, onClick = onNext)
                 }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                // Everything the bar can show — the time row and both icon rows, including the icons that
+                // only some sources contribute — hangs below the seek slider, so the reported anchor drops
+                // the bar's top padding and measures from the slider down. An action cleared of the slider
+                // is cleared of every control underneath it, whichever of them happen to be on screen.
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onSizeChanged {
+                            seekAnchor = controlsSeekAnchorFor(with(density) { it.height.toDp() }, barTopPadding)
+                            onSeekAnchorChanged(seekAnchor)
+                        }
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                .32f to Color.Black.copy(alpha = 0.68f),
+                                1f to Color.Black.copy(alpha = 0.94f),
+                            ),
+                        )
+                        // The picture keeps the camera hole (see PlayerSystemBarsEffect); the seek bar and
+                        // the buttons under it do not have to share it. The scrim above is left full-bleed
+                        // so the inset does not read as a gap in the gradient.
+                        .displayCutoutPadding()
+                        .padding(
+                            start = metrics.horizontalPadding,
+                            end = metrics.horizontalPadding,
+                            top = barTopPadding,
+                            bottom = 8.dp,
+                        ),
                 ) {
-                    PlayerTimePill(formatPlayerTime(shownMs), fontSize = metrics.timeTextSize)
-                    PlayerTimePill(
-                        text = "-${formatPlayerTime((durationMs - shownMs).coerceAtLeast(0L))}",
-                        fontSize = metrics.timeTextSize,
-                        emphasis = 0.68f,
+                    PlayerSeekBar(
+                        positionMs = positionMs,
+                        durationMs = durationMs,
+                        bufferedPositionMs = bufferedPositionMs,
+                        onSeek = onSeek,
+                        onInteract = onInteract,
+                        onScrubChange = { scrubbedMs -> scrubPositionMs = scrubbedMs },
+                        markers = markers,
+                        trackHeight = metrics.seekTrackHeight,
+                        touchHeight = metrics.seekTouchHeight,
                     )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CompositionLocalProvider(LocalPlayerLayoutMetrics provides metrics) {
-                            bottomLeftIcons()
+                    val shownMs = scrubPositionMs ?: positionMs
+                    if (compactHeight) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CompositionLocalProvider(LocalPlayerLayoutMetrics provides metrics) {
+                                    bottomLeftIcons()
+                                }
+                                PlayerTimePill(formatPlayerTime(shownMs), fontSize = metrics.timeTextSize)
+                            }
+                            PlayerActionRow {
+                                CompositionLocalProvider(LocalPlayerLayoutMetrics provides metrics) {
+                                    bottomRightIcons()
+                                }
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            PlayerTimePill(formatPlayerTime(shownMs), fontSize = metrics.timeTextSize)
+                            PlayerTimePill(
+                                text = "-${formatPlayerTime((durationMs - shownMs).coerceAtLeast(0L))}",
+                                fontSize = metrics.timeTextSize,
+                                emphasis = 0.68f,
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CompositionLocalProvider(LocalPlayerLayoutMetrics provides metrics) {
+                                    bottomLeftIcons()
+                                }
+                            }
+                            // Icon-only controls carry their own spacing in the 48dp slot round each circle.
+                            PlayerActionRow(horizontalSpacing = if (metrics.showPillLabels) 6.dp else 0.dp) {
+                                CompositionLocalProvider(LocalPlayerLayoutMetrics provides metrics) {
+                                    bottomRightIcons()
+                                }
+                            }
                         }
                     }
-                    // Icon-only controls carry their own spacing in the 48dp slot round each circle.
-                    PlayerActionRow(horizontalSpacing = if (metrics.showPillLabels) 6.dp else 0.dp) {
-                        CompositionLocalProvider(LocalPlayerLayoutMetrics provides metrics) {
-                            bottomRightIcons()
-                        }
-                    }
                 }
+            },
+        ) { measurables, constraints ->
+            val loose = constraints.copy(minWidth = 0, minHeight = 0)
+            val bar = measurables[1].measure(loose.copy(minWidth = constraints.maxWidth))
+            val row = measurables[0].measure(loose)
+            val bottomPad = transportRowBottomPadding(
+                frameHeight = frameHeight,
+                rowHeight = row.height.toDp(),
+                seekAnchor = controlsSeekAnchorFor(bar.height.toDp(), barTopPadding),
+                compactHeight = compactHeight,
+                actionHeight = skipHeight,
+            ).roundToPx()
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                row.place((constraints.maxWidth - row.width) / 2, (constraints.maxHeight - bottomPad - row.height) / 2)
+                bar.place(0, constraints.maxHeight - bar.height)
             }
         }
     }

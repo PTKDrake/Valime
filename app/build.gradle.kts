@@ -33,8 +33,11 @@ val keystoreProperties = Properties().apply {
 
 android {
     namespace = "com.ptkdrake.valime"
-    // 37 because OkHttp 5.5 is built against it; targetSdk stays 36, so runtime behaviour is unchanged.
-    compileSdk = 37
+    // 37.2 because Compose 1.13 is built against 37.1+; targetSdk stays 36, so runtime behaviour is
+    // unchanged.
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     // Lists the values-xx translations to Android 13+, so the system's per-app language screen
     // offers them; Settings › App › Language overrides it inside the app.
@@ -44,8 +47,9 @@ android {
 
     defaultConfig {
         applicationId = "com.ptkdrake.valime"
-        // Fire OS 5 devices (including the 1st/2nd-gen Fire TV Sticks) report API 22.
-        minSdk = 22
+        // Android 9. Raised from 22 (Fire OS 5) for torrent streaming: libtorrent4j's native
+        // library is built against API 28 and will not load below it. Fire OS 7 devices are API 28.
+        minSdk = 28
         targetSdk = 36
         versionCode = appVersionCode
         versionName = appVersionName
@@ -291,6 +295,13 @@ dependencies {
     // scoping it here is what actually makes the TV build smaller, not just tidier.
     "mobileImplementation"(libs.androidx.media3.cast)
     implementation(libs.androidx.media3.transformer)
+    implementation(libs.androidx.media3.inspector)
+    // Torrent streaming (playback/torrent). The Java binding plus one native library per ABI; the
+    // 32-bit x86 one is left out because no device this app targets runs it.
+    implementation(libs.libtorrent4j)
+    implementation(libs.libtorrent4j.android.arm64)
+    implementation(libs.libtorrent4j.android.arm)
+    implementation(libs.libtorrent4j.android.x86.x64)
     implementation(libs.play.services.cronet)
     implementation(libs.androidx.appcompat)
     // Pinned, and not by accident. It arrived held back from GeckoView's own requirement when the

@@ -1153,7 +1153,7 @@ internal fun ActivityHeatmap(days: Map<Long, Int>, fromAccount: Boolean) {
     val empty = Midnight.Text.copy(alpha = 0.07f)
     val labelWidth = 32.dp
     val monthLocale = androidx.core.os.ConfigurationCompat.getLocales(LocalResources.current.configuration)[0]
-        ?: Locale.getDefault()
+        ?: Locale.ROOT
     val weekdayLabels = listOf(
         stringResource(R.string.profile_weekday_mon),
         "",

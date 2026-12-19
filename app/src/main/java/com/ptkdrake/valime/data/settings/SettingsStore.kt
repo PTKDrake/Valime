@@ -559,6 +559,56 @@ enum class PlayerContentScale(
  * The seconds are the intent, not a promise: a byte ceiling scaled to the heap still applies, so a
  * high-bitrate stream reaches the chosen size later than a small one, or not at all.
  */
+/** How fast this device uploads to the swarm while a torrent episode plays. */
+enum class TorrentUploadLimit(val storedValue: String, val label: String, val bytesPerSecond: Int) {
+    MINIMAL("minimal", "Minimal", 16 * 1024),
+    LOW("low", "Low", 128 * 1024),
+    HIGH("high", "High", 1024 * 1024),
+    UNLIMITED("unlimited", "Unlimited", 0);
+
+    companion object {
+        fun fromStored(value: String?): TorrentUploadLimit = entries.firstOrNull { it.storedValue == value } ?: LOW
+    }
+}
+
+/**
+ * Which kind of server an episode opens on when nobody has picked one. Streams by default: a
+ * torrent joins a swarm and uploads, and can take a minute to find peers. Torrent puts the Torrent
+ * server first and falls back to streams; All lets it take its turn in the automatic walk.
+ */
+enum class DefaultSourceKind(val storedValue: String) {
+    STREAM("stream"),
+    TORRENT("torrent"),
+    ALL("all");
+
+    companion object {
+        fun fromStored(value: String?): DefaultSourceKind = entries.firstOrNull { it.storedValue == value } ?: STREAM
+    }
+}
+
+/** The resolution torrent search ranks first. */
+enum class TorrentResolution(val storedValue: String, val label: String, val height: Int?) {
+    P1080("1080", "1080p", 1080),
+    P720("720", "720p", 720),
+    P2160("2160", "4K", 2160),
+    ANY("any", "Any", null);
+
+    companion object {
+        fun fromStored(value: String?): TorrentResolution = entries.firstOrNull { it.storedValue == value } ?: P1080
+    }
+}
+
+/** How much torrent data may stay in the cache directory after it has been watched. */
+enum class TorrentCacheSize(val storedValue: String, val label: String, val bytes: Long) {
+    SMALL("2g", "2 GB", 2L shl 30),
+    MEDIUM("5g", "5 GB", 5L shl 30),
+    LARGE("10g", "10 GB", 10L shl 30);
+
+    companion object {
+        fun fromStored(value: String?): TorrentCacheSize = entries.firstOrNull { it.storedValue == value } ?: MEDIUM
+    }
+}
+
 enum class PlaybackBufferSize(
     val storedValue: String,
     val label: String,
@@ -944,6 +994,29 @@ object SettingsStore {
      */
     private val _playerGesturesInPortrait = MutableStateFlow(false)
     val playerGesturesInPortrait = _playerGesturesInPortrait.asStateFlow()
+
+    /**
+     * Whether "Torrent" is offered as a server. Off until the viewer turns it on, because unlike
+     * every other server it uploads: a torrent is shared with the swarm while it plays.
+     */
+    private val _torrentStreaming = MutableStateFlow(false)
+    val torrentStreaming = _torrentStreaming.asStateFlow()
+
+    private val _defaultSourceKind = MutableStateFlow(DefaultSourceKind.STREAM)
+    val defaultSourceKind = _defaultSourceKind.asStateFlow()
+
+    /** Torrents only start on an unmetered network, so a phone on mobile data is not drained. */
+    private val _torrentWifiOnly = MutableStateFlow(true)
+    val torrentWifiOnly = _torrentWifiOnly.asStateFlow()
+
+    private val _torrentUploadLimit = MutableStateFlow(TorrentUploadLimit.LOW)
+    val torrentUploadLimit = _torrentUploadLimit.asStateFlow()
+
+    private val _torrentResolution = MutableStateFlow(TorrentResolution.P1080)
+    val torrentResolution = _torrentResolution.asStateFlow()
+
+    private val _torrentCacheSize = MutableStateFlow(TorrentCacheSize.MEDIUM)
+    val torrentCacheSize = _torrentCacheSize.asStateFlow()
 
     /**
      * The brightness the player opens at, written by the brightness swipe itself.
@@ -1873,6 +1946,42 @@ object SettingsStore {
         scope.launch { store.edit { it[PLAYER_GESTURES_IN_PORTRAIT] = value } }
     }
 
+    fun setTorrentStreaming(value: Boolean) {
+        _torrentStreaming.value = value
+        scope.launch { store.edit { it[TORRENT_STREAMING] = value } }
+        // A default of torrent means nothing without the server, so turning it off goes back to
+        // streams rather than leaving a setting that silently does nothing.
+        if (!value && _defaultSourceKind.value != DefaultSourceKind.STREAM) setDefaultSourceKind(DefaultSourceKind.STREAM)
+    }
+
+    fun setDefaultSourceKind(value: DefaultSourceKind) {
+        _defaultSourceKind.value = value
+        scope.launch { store.edit { it[DEFAULT_SOURCE_KIND] = value.storedValue } }
+        // Choosing torrents is choosing the server that finds them.
+        if (value != DefaultSourceKind.STREAM && !_torrentStreaming.value) setTorrentStreaming(true)
+    }
+
+    fun setTorrentWifiOnly(value: Boolean) {
+        _torrentWifiOnly.value = value
+        scope.launch { store.edit { it[TORRENT_WIFI_ONLY] = value } }
+    }
+
+    fun setTorrentUploadLimit(value: TorrentUploadLimit) {
+        _torrentUploadLimit.value = value
+        com.ptkdrake.valime.playback.torrent.TorrentEngine.applyUploadLimit()
+        scope.launch { store.edit { it[TORRENT_UPLOAD_LIMIT] = value.storedValue } }
+    }
+
+    fun setTorrentResolution(value: TorrentResolution) {
+        _torrentResolution.value = value
+        scope.launch { store.edit { it[TORRENT_RESOLUTION] = value.storedValue } }
+    }
+
+    fun setTorrentCacheSize(value: TorrentCacheSize) {
+        _torrentCacheSize.value = value
+        scope.launch { store.edit { it[TORRENT_CACHE_SIZE] = value.storedValue } }
+    }
+
     /**
      * Records where the brightness swipe was let go. Called once per drag rather than per frame:
      * every write re-emits the whole preference file, and a drag is hundreds of touch events.
@@ -2194,6 +2303,13 @@ object SettingsStore {
         _playerGestures.value = prefs[PLAYER_GESTURES] ?: true
         _playerSeekGesture.value = prefs[PLAYER_SEEK_GESTURE] ?: true
         _playerGesturesInPortrait.value = prefs[PLAYER_GESTURES_IN_PORTRAIT] ?: false
+        _torrentStreaming.value = prefs[TORRENT_STREAMING] ?: false
+        _torrentWifiOnly.value = prefs[TORRENT_WIFI_ONLY] ?: true
+        _defaultSourceKind.value = DefaultSourceKind.fromStored(prefs[DEFAULT_SOURCE_KIND])
+            .takeIf { _torrentStreaming.value } ?: DefaultSourceKind.STREAM
+        _torrentUploadLimit.value = TorrentUploadLimit.fromStored(prefs[TORRENT_UPLOAD_LIMIT])
+        _torrentResolution.value = TorrentResolution.fromStored(prefs[TORRENT_RESOLUTION])
+        _torrentCacheSize.value = TorrentCacheSize.fromStored(prefs[TORRENT_CACHE_SIZE])
         _playerBrightness.value =
             coercePlayerBrightness(prefs[PLAYER_BRIGHTNESS] ?: PLAYER_BRIGHTNESS_FOLLOW_SYSTEM)
         _playerStatusBar.value = prefs[PLAYER_STATUS_BAR] ?: true
@@ -2355,6 +2471,12 @@ object SettingsStore {
     private val PLAYER_GESTURES = booleanPreferencesKey("player_gestures")
     private val PLAYER_SEEK_GESTURE = booleanPreferencesKey("player_seek_gesture")
     private val PLAYER_GESTURES_IN_PORTRAIT = booleanPreferencesKey("player_gestures_in_portrait")
+    private val TORRENT_STREAMING = booleanPreferencesKey("torrent_streaming")
+    private val TORRENT_WIFI_ONLY = booleanPreferencesKey("torrent_wifi_only")
+    private val DEFAULT_SOURCE_KIND = stringPreferencesKey("default_source_kind")
+    private val TORRENT_UPLOAD_LIMIT = stringPreferencesKey("torrent_upload_limit")
+    private val TORRENT_RESOLUTION = stringPreferencesKey("torrent_resolution")
+    private val TORRENT_CACHE_SIZE = stringPreferencesKey("torrent_cache_size")
     private val PLAYER_BRIGHTNESS = floatPreferencesKey("player_brightness")
     private val PLAYER_STATUS_BAR = booleanPreferencesKey("player_status_bar")
     private val PLAYER_CLOCK = booleanPreferencesKey("player_clock")
@@ -2430,6 +2552,8 @@ object SettingsStore {
         PLAYER_GESTURES,
         PLAYER_SEEK_GESTURE,
         PLAYER_GESTURES_IN_PORTRAIT,
+        TORRENT_STREAMING,
+        TORRENT_WIFI_ONLY,
         PLAYER_STATUS_BAR,
         PLAYER_CLOCK,
         TV_DOUBLE_BACK_TO_EXIT,
@@ -2474,6 +2598,10 @@ object SettingsStore {
         SECONDARY_SUBTITLE_LANGUAGE,
         SUBTITLE_SEARCH_LANGUAGES,
         PLAYER_CONTENT_SCALE,
+        TORRENT_UPLOAD_LIMIT,
+        TORRENT_RESOLUTION,
+        DEFAULT_SOURCE_KIND,
+        TORRENT_CACHE_SIZE,
         // Backed up despite reading as a hardware fact, because it is not one: it is a decision
         // about a connection, and someone who needed a longer buffer for their Wi-Fi is on the same
         // Wi-Fi on their next device. The size a device cannot afford is clamped by its own heap

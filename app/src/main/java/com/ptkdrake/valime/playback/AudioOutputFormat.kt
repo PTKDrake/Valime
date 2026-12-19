@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.ptkdrake.valime.playback
 
 import androidx.annotation.OptIn

@@ -1,8 +1,36 @@
 package com.ptkdrake.valime.ui.watch
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.ptkdrake.valime.R
+import com.ptkdrake.valime.data.model.Category
 import com.ptkdrake.valime.ui.dialogs.MidnightChoiceRow
 import com.ptkdrake.valime.ui.dialogs.MidnightHelper
 import com.ptkdrake.valime.ui.dialogs.MidnightInlineNotice
@@ -22,7 +50,35 @@ data class PlayerSourceOption(
     val selected: Boolean,
     val enabled: Boolean,
     val onSelect: () -> Unit,
+    /** Served from a torrent swarm rather than a streaming server; the Stream/Torrent filter reads it. */
+    val torrent: Boolean = false,
+    /** Sub or dub, for the audio filter; null when it carries both or nobody knows. */
+    val category: Category? = null,
+    /** One torrent release, listed under the Torrent server rather than as a server of its own. */
+    val release: Boolean = false,
+    /** Entries sharing a group are one server's audio tracks, drawn as a single row. */
+    val group: String = id,
+    /** The track's name on its server row: "Phụ đề", "Lồng tiếng", "Softsub". */
+    val variantLabel: String? = null,
+    /** What the server offers apart from its audio — languages, speed, downloads — for the row's second line. */
+    val traits: String? = null,
+    /** Languages the language filter may match this entry on. */
+    val languages: Set<String> = emptySet(),
+    /** Tried for this episode and did not answer: still offered, drawn faded. */
+    val faded: Boolean = false,
 )
+
+/** The Stream/Torrent filter. */
+internal enum class SourceKindFilter { ALL, STREAM, TORRENT }
+
+internal fun PlayerSourceOption.matches(kind: SourceKindFilter, audio: Category?, query: String): Boolean {
+    if (kind == SourceKindFilter.STREAM && torrent) return false
+    if (kind == SourceKindFilter.TORRENT && !torrent) return false
+    if (audio != null && category != null && category != audio) return false
+    val needle = query.trim()
+    return needle.isEmpty() || label.contains(needle, ignoreCase = true) ||
+        detail?.contains(needle, ignoreCase = true) == true
+}
 
 /**
  * Switching server without leaving the picture.
@@ -38,15 +94,22 @@ internal fun PlayerSourcesSheet(
     sources: List<PlayerSourceOption>,
     isLoading: Boolean = false,
     fullscreen: Boolean = false,
+    playingCategory: Category? = sources.firstOrNull { it.selected && !it.release }?.category,
 ) {
+    val state = rememberSourcePickerState()
     PlayerOptionsSheet(
         title = stringResource(R.string.watch_b_sources),
         paneTitle = stringResource(R.string.watch_b_video_sources),
         closeDescription = stringResource(R.string.watch_b_close_sources),
         onDismiss = onDismiss,
         fullscreen = fullscreen,
+        // Pinned, so the filters stay in reach while forty servers scroll under them.
+        pinned = if (sources.size > 4) {
+            { SourcePickerFilters(state, sources, checking = isLoading, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)) }
+        } else {
+            null
+        },
     ) {
-        MidnightSectionLabel(stringResource(R.string.watch_b_server))
         if (sources.isEmpty()) {
             MidnightInlineNotice(
                 if (isLoading) {
@@ -55,19 +118,10 @@ internal fun PlayerSourcesSheet(
                     stringResource(R.string.watch_b_no_other_server)
                 },
             )
-        } else {
-            sources.forEach { source ->
-                MidnightChoiceRow(
-                    title = source.label,
-                    subtitle = source.detail,
-                    selected = source.selected,
-                    enabled = source.enabled,
-                    onSelect = source.onSelect,
-                    claimInitialFocus = false,
-                )
-            }
-            if (isLoading) MidnightHelper(stringResource(R.string.watch_b_still_checking_servers))
+            return@PlayerOptionsSheet
         }
+        SourcePickerRows(sources, state, playingCategory, onPicked = onDismiss)
+        if (isLoading) MidnightHelper(stringResource(R.string.watch_b_still_checking_servers))
     }
 }
 

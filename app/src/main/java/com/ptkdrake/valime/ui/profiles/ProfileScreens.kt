@@ -1212,12 +1212,13 @@ private fun AccountStep(profile: LocalProfile, onDone: () -> Unit) {
     }
 
     LaunchedEffect(signedInTo, busy) { if (!busy) firstFocus.requestSoon() }
+    val profileCount = Profiles.profiles.collectAsState().value.size
     Column(
         Modifier.fillMaxSize().padding(horizontal = 96.dp, vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        if (Profiles.profiles.value.size == 1) StepLabel(stringResource(R.string.profile_setup_step, 4, 4))
+        if (profileCount == 1) StepLabel(stringResource(R.string.profile_setup_step, 4, 4))
         ProfileAvatar(profile, size = 96.dp)
         Spacer(Modifier.height(16.dp))
         Text(
@@ -1419,7 +1420,8 @@ private fun ProfileEditor(existing: LocalProfile, onDone: () -> Unit) {
                 PillButton(stringResource(R.string.profile_delete_profile), onClick = { confirmDelete = true }, destructive = true)
             }
         }
-        if (existing.id == activeId && Profiles.profiles.value.size > 1) {
+        val profileCountForDelete = Profiles.profiles.collectAsState().value.size
+        if (existing.id == activeId && profileCountForDelete > 1) {
             Spacer(Modifier.height(16.dp))
             Text(
                 stringResource(R.string.profile_in_use_cannot_delete),

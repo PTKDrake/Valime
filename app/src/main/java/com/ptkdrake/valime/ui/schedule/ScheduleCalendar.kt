@@ -98,7 +98,10 @@ internal fun MonthCalendar(
             repeat(7) { index ->
                 val day = firstDayOfWeek.plus(index.toLong())
                 Text(
-                    text = day.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
+                    text = day.getDisplayName(
+                        TextStyle.SHORT,
+                        androidx.compose.ui.platform.LocalConfiguration.current.locales[0] ?: Locale.ROOT,
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,

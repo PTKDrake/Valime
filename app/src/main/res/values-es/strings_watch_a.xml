@@ -123,7 +123,7 @@
     <string name="watch_a_stay">Quedarse</string>
     <string name="watch_a_already_refreshing">Ya se está actualizando…</string>
     <string name="watch_a_refreshing">Actualizando episodios y servidores…</string>
-    <string name="watch_a_finding_source">Buscando una fuente para este episodio.\nEl primer servidor disponible empieza ya; se comprueban más opciones cuando empiece la reproducción.</string>
+    <string name="watch_a_finding_source">Buscando una fuente…</string>
     <string name="watch_a_press_back_exit">Pulsa Atrás otra vez para salir</string>
     <string name="watch_a_opening_external">Abriendo en un reproductor de vídeo externo…</string>
     <string name="watch_a_next_season">la siguiente temporada</string>

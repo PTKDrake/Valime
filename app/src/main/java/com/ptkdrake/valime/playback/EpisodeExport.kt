@@ -10,7 +10,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.Clock
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.MetadataRetriever
+import androidx.media3.inspector.MetadataRetriever
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
@@ -574,9 +574,10 @@ object EpisodeExport {
         val builder = MediaItem.Builder().setUri(download.uri)
         if (download.isAdaptive) builder.setMimeType(MimeTypes.APPLICATION_M3U8)
         val item = EpisodeDownloads.buildMediaItem(context, download.uri, builder)
-        val groups = MetadataRetriever
-            .retrieveMetadata(parameterSetSourceFactory(context, download), item)
-            .awaitResult()
+        val groups = MetadataRetriever.Builder(context, item)
+            .setMediaSourceFactory(parameterSetSourceFactory(context, download))
+            .build()
+            .use { it.retrieveTrackGroups().awaitResult() }
         val parameterSets = avcParameterSets(groups)
         if (parameterSets == null) {
             // Says what the source described instead, because "no parameter sets" on its own does

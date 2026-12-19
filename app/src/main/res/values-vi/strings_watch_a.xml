@@ -123,7 +123,7 @@
     <string name="watch_a_stay">Ở lại</string>
     <string name="watch_a_already_refreshing">Đang làm mới…</string>
     <string name="watch_a_refreshing">Đang làm mới danh sách tập và máy chủ…</string>
-    <string name="watch_a_finding_source">Đang tìm nguồn cho tập này.\nMáy chủ phát được đầu tiên sẽ bắt đầu ngay; các lựa chọn khác được kiểm tra sau khi bắt đầu phát.</string>
+    <string name="watch_a_finding_source">Đang tìm nguồn…</string>
     <string name="watch_a_press_back_exit">Nhấn Quay lại lần nữa để thoát</string>
     <string name="watch_a_opening_external">Đang mở bằng trình phát video bên ngoài…</string>
     <string name="watch_a_next_season">mùa tiếp theo</string>

@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   build:
-    name: Compile and unit test
+    name: Compile, lint and test
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -31,21 +31,34 @@ jobs:
           # Only main writes the cache; pull requests read it.
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
+      - name: Install Android platform 37.2
+        # compileSdk is 37.2 (Compose 1.13 requires it) and runner images may not have it yet.
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" > /dev/null
+
       - name: Compile both flavors
         run: ./gradlew :app:compileMobileDebugKotlin :app:compileTvDebugKotlin --stacktrace
 
       - name: Unit tests
         run: ./gradlew :app:testMobileDebugUnitTest :app:testTvDebugUnitTest --stacktrace
 
+      - name: Lint both flavors
+        run: ./gradlew :app:lintMobileDebug :app:lintTvDebug --stacktrace
+
       - name: Assemble debug APKs
         run: ./gradlew :app:assembleMobileDebug :app:assembleTvDebug --stacktrace
+
+      - name: Shrink release builds with R8
+        # Catches missing keep rules before release.
+        run: ./gradlew :app:minifyMobileReleaseWithR8 :app:minifyTvReleaseWithR8 --stacktrace
 
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: test-reports
-          path: app/build/reports/tests/
+          path: |
+            app/build/reports/tests/
+            app/build/reports/lint-results-*.html
           retention-days: 7
 
       - name: Upload debug APKs
