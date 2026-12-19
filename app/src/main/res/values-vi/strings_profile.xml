@@ -246,7 +246,7 @@
     <string name="profile_continue_watching_hint_phone">Nhấn giữ một tựa để xoá hoặc chuyển nó trong danh sách anime</string>
     <string name="profile_nothing_watched">Chưa xem gì</string>
     <string name="profile_hero_title">Anime của bạn, ở cùng một nơi</string>
-    <string name="profile_hero_body">Kết nối AniList hoặc MyAnimeList để xem mọi danh sách, điểm số và tiến độ tập ngay trong Valime.</string>
+    <string name="profile_hero_body">Kết nối AniList, MyAnimeList hoặc Simkl để xem mọi danh sách, điểm số và tiến độ tập ngay trong Valime.</string>
     <string name="profile_continue_with">Tiếp tục với %1$s</string>
     <string name="profile_sync_with">Đồng bộ với %1$s</string>
     <string name="profile_sign_in_from_phone">Đăng nhập từ điện thoại</string>

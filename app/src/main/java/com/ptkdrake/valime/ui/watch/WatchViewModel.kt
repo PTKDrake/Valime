@@ -4,7 +4,10 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ptkdrake.valime.data.AppGraph
+import com.ptkdrake.valime.data.LocalizedDetailsStore
 import com.ptkdrake.valime.data.MiruroRepository
+import com.ptkdrake.valime.data.StoredTitles
+import com.ptkdrake.valime.data.TitleTranslationStore
 import com.ptkdrake.valime.data.preferredLanguageFor
 import com.ptkdrake.valime.data.ProviderCatalog
 import com.ptkdrake.valime.data.ProviderSourceIdentity
@@ -94,7 +97,10 @@ data class WatchData(
     val chosenStream: StreamItem?,
     val skipTimingStatus: SkipTimingStatus = SkipTimingStatus.WAITING_FOR_DURATION,
     val skipReport: SkipReportState = SkipReportState.IDLE,
+    /** The show's name as the detail page leads with it: the interface language's where known. */
     val seriesTitle: String,
+    /** AniList's English-first name, as rows are saved with it; [seriesTitle] is for showing. */
+    val storedTitle: String = seriesTitle,
     val artworkUrl: String?,
     val seriesFormat: String? = null,
     val averageScore: Int? = null,
@@ -409,6 +415,10 @@ class WatchViewModel : ViewModel() {
     private var averageScore: Int? = null
     private var popularity: Int? = null
     private var description: String? = null
+    /** [seriesTitle] and [description] as the detail page shows them, once known; see [localizeSeries]. */
+    private var localizedTitle: String? = null
+    private var localizedDescription: String? = null
+    private var localizeJob: Job? = null
     private var totalEpisodes: Int? = null
     private var seriesStatus: String? = null
     private val locallyWatchedEpisodes = mutableSetOf<Int>()
@@ -583,6 +593,9 @@ class WatchViewModel : ViewModel() {
         averageScore = null
         popularity = null
         description = null
+        localizeJob?.cancel()
+        localizedTitle = null
+        localizedDescription = null
         locallyWatchedEpisodes.clear()
         scheduledRemoteProgressEpisodes.clear()
         failedSources.clear()
@@ -785,6 +798,7 @@ class WatchViewModel : ViewModel() {
                     totalEpisodes = info.episodes
                     seriesStatus = info.status
                     DiagnosticsLog.event("Watch animeInfo success id=$id title=${seriesTitle.take(80)}")
+                    localizeSeries(info)
                     launchNextSeasonLookup(info)
                 }
                 // Now that the category has settled, drop a stored server that has nothing to
@@ -1545,12 +1559,13 @@ class WatchViewModel : ViewModel() {
                 sources = sources,
                 chosenStream = chosen,
                 skipTimingStatus = skipTimingStatus,
-                seriesTitle = seriesTitle,
+                seriesTitle = localizedTitle ?: seriesTitle,
+                storedTitle = seriesTitle,
                 artworkUrl = artworkUrl,
                 seriesFormat = seriesFormat,
                 averageScore = averageScore,
                 popularity = popularity,
-                description = description,
+                description = localizedDescription ?: description,
                 startPositionMs = resume,
                 autoAdvanced = autoAdvanced,
                 nextSeason = nextSeason,
@@ -1790,6 +1805,42 @@ class WatchViewModel : ViewModel() {
         if (pendingNumber != number) return
         deferredHistory = null
         recordHistory(pendingNumber, provider)
+    }
+
+    /**
+     * The player's title and synopsis in the interface language, from the same stores and rules as
+     * the detail page: what is already known at once (the bundle, or what the detail page looked up),
+     * then whatever a lookup finds, swapped into the page when it lands. History keeps AniList's name
+     * ([seriesTitle]); every row resolves its own at display time.
+     */
+    private fun localizeSeries(info: Media) {
+        val language = StoredTitles.language().lowercase()
+        if (language == "en") return
+        localizedTitle = StoredTitles.main(info, language)
+        if (LocalizedDetailsStore.isLoaded && LocalizedDetailsStore.covers(info.id)) {
+            localizedDescription = LocalizedDetailsStore.peek(info.id, language)?.overview
+        }
+        if (!AppGraph.isReady) return
+        val id = info.id
+        localizeJob?.cancel()
+        localizeJob = viewModelScope.launch {
+            val title = runCatching {
+                if (TitleTranslationStore.peek(id) == null) repo.titleTranslations(info)
+                StoredTitles.main(info, language)
+            }.onFailure { it.rethrowIfCancellation() }.getOrNull()
+            val overview = runCatching { repo.localizedDetails(info, language)?.overview }
+                .onFailure { it.rethrowIfCancellation() }.getOrNull()
+            if (anilistId != id) return@launch
+            title?.let { localizedTitle = it }
+            overview?.let { localizedDescription = it }
+            val data = (_state.value as? UiState.Success)?.data ?: return@launch
+            if (data.anilistId != id) return@launch
+            val next = data.copy(
+                seriesTitle = localizedTitle ?: data.seriesTitle,
+                description = localizedDescription ?: data.description,
+            )
+            if (next != data) _state.value = UiState.Success(next)
+        }
     }
 
     private fun recordHistory(number: Double, provider: String) {

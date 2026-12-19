@@ -62,6 +62,7 @@ import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -173,6 +174,7 @@ import com.ptkdrake.valime.ui.adaptive.focusFill
 import com.ptkdrake.valime.ui.adaptive.focusHighlight
 import com.ptkdrake.valime.ui.adaptive.rememberFocusFill
 import com.ptkdrake.valime.ui.components.AnimeListActionsDialog
+import com.ptkdrake.valime.ui.components.rememberStoredTitle
 import com.ptkdrake.valime.ui.components.AppChromeListBottomGap
 import com.ptkdrake.valime.ui.components.CardCornerAction
 import com.ptkdrake.valime.ui.components.ContinueWatchingActionsDialog
@@ -823,11 +825,8 @@ fun ProfileScreen(
                         item {
                             ProfileSectionTitle(
                                 title = stringResource(R.string.profile_continue_watching_title),
-                                subtitle = if (device.isTv) {
-                                    stringResource(R.string.profile_continue_watching_hint_tv)
-                                } else {
-                                    stringResource(R.string.profile_continue_watching_hint_phone)
-                                },
+                                // The hold hint is said once, in the header above; this line only counts.
+                                subtitle = pluralStringResource(R.plurals.profile_anime_count, history.size, history.size),
                                 isExpanded = isHistoryExpanded,
                                 onToggleExpand = { isHistoryExpanded = !isHistoryExpanded },
                             )
@@ -889,6 +888,12 @@ fun ProfileScreen(
 /**
  * The signed-out card: what connecting an account brings, and one row per way in. Signed in, a phone
  * shows the account in its pill and a television in [TvLibraryHero], so this is only ever the prompt.
+ *
+ * Simkl sits in the card beside the two list services, signing in exactly as Settings ▸ Accounts
+ * does (the browser on a phone, a code for simkl.com/pin on a television). Linking a television is
+ * not a way to sign this phone in, so on a phone it is a quiet line under the card rather than a
+ * third equal choice in it; a television keeps "Sign in from my phone" in the card, where it is the
+ * easiest way in.
  */
 @Composable
 private fun ProfileHero(
@@ -897,9 +902,34 @@ private fun ProfileHero(
     modifier: Modifier = Modifier,
 ) {
     val device = LocalAppDeviceProfile.current
+    val context = LocalContext.current
+    val simklConnected by com.ptkdrake.valime.data.auth.SimklAuthManager.loggedIn.collectAsState()
+    val simklSignIn by com.ptkdrake.valime.data.auth.SimklAuthManager.signIn.collectAsState()
+    var simklCodeVisible by remember { mutableStateOf(false) }
+    fun connectSimkl() {
+        com.ptkdrake.valime.data.auth.SimklAuthManager.acknowledgeSignIn()
+        if (!device.isTv) {
+            val opened = runCatching {
+                context.startActivity(
+                    android.content.Intent(
+                        android.content.Intent.ACTION_VIEW,
+                        Uri.parse(com.ptkdrake.valime.data.auth.SimklAuthManager.authorizeUrl()),
+                    ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }.onFailure {
+                com.ptkdrake.valime.diagnostics.DiagnosticsLog.throwable("Simkl browser sign-in could not open", it)
+            }.isSuccess
+            if (opened) return
+        }
+        simklCodeVisible = true
+    }
+    if (simklCodeVisible) {
+        com.ptkdrake.valime.ui.settings.SimklDeviceSignInDialog(onDismiss = { simklCodeVisible = false })
+    }
     val shape = RoundedCornerShape(12.dp)
+    Column(modifier.fillMaxWidth()) {
     Column(
-        modifier
+        Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(MaterialTheme.colorScheme.surface)
@@ -915,8 +945,8 @@ private fun ProfileHero(
             )
             // One row per way in, each the full width of the card. The buttons these replace
             // sized themselves to their words, so "Login with MAL" wrapped onto two lines beside
-            // a one-line AniList button and the TV link sat alone underneath — three shapes for
-            // three equal choices, and nothing but the words to tell the services apart.
+            // a one-line AniList button — shapes for equal choices, and nothing but the words to
+            // tell the services apart.
             Column(
                 Modifier.padding(top = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -934,28 +964,65 @@ private fun ProfileHero(
                     onClick = { onLogin(AccountService.MAL) },
                     badge = { ServiceLogo(R.drawable.ic_brand_mal) },
                 )
+                if (!simklConnected) {
+                    SignInOptionRow(
+                        title = stringResource(R.string.profile_continue_with, "Simkl"),
+                        subtitle = if (simklSignIn is com.ptkdrake.valime.data.auth.SimklSignIn.Working) {
+                            stringResource(R.string.review_shell_simkl_connecting)
+                        } else {
+                            stringResource(R.string.review_shell_simkl_subtitle, "simkl.com")
+                        },
+                        onClick = { connectSimkl() },
+                        badge = { IconBadge(Icons.Default.Insights) },
+                    )
+                }
+                when (val state = simklSignIn) {
+                    is com.ptkdrake.valime.data.auth.SimklSignIn.Connected -> Text(
+                        state.username?.let { stringResource(R.string.settings_misc_simkl_connected_as, it) }
+                            ?: stringResource(R.string.settings_misc_simkl_connected),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    is com.ptkdrake.valime.data.auth.SimklSignIn.Failed -> Text(
+                        state.failure.withCode(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    else -> Unit
+                }
                 // A television cannot realistically work through the login page: the sign-in
                 // form now sits behind a cookie consent dialog and a Cloudflare check, both of
                 // them cross-origin overlays that a D-pad cannot reliably reach. Signing in from
                 // the phone sidesteps the page entirely.
-                SignInOptionRow(
-                    title = if (device.isTv) {
-                        stringResource(R.string.profile_sign_in_from_phone)
-                    } else {
-                        stringResource(R.string.profile_pairing_link_a_tv)
-                    },
-                    subtitle = if (device.isTv) {
-                        stringResource(R.string.profile_skip_typing_remote)
-                    } else {
-                        stringResource(R.string.profile_link_tv_subtitle)
-                    },
-                    onClick = onPair,
-                    badge = {
-                        IconBadge(if (device.isTv) Icons.Default.PhoneAndroid else Icons.Default.Tv)
-                    },
-                )
+                if (device.isTv) {
+                    SignInOptionRow(
+                        title = stringResource(R.string.profile_sign_in_from_phone),
+                        subtitle = stringResource(R.string.profile_skip_typing_remote),
+                        onClick = onPair,
+                        badge = { IconBadge(Icons.Default.PhoneAndroid) },
+                    )
+                }
             }
         }
+    }
+    if (!device.isTv) {
+        val pairFocus = rememberFocusFill()
+        TextButton(
+            colors = pairFocus.buttonColors(ButtonDefaults.textButtonColors()),
+            onClick = onPair,
+            modifier = Modifier
+                .padding(top = 4.dp)
+                .focusFill(pairFocus, RoundedCornerShape(50)),
+        ) {
+            Icon(Icons.Default.Tv, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                stringResource(R.string.profile_pairing_link_a_tv) + " · " +
+                    stringResource(R.string.profile_link_tv_subtitle),
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+    }
     }
 }
 
@@ -1125,7 +1192,7 @@ private fun LibraryHeader(
         // them, so it is said once, here, where the count it shares a line with is also page-wide.
         Text(
             pluralStringResource(R.plurals.profile_anime_count, resultCount, resultCount) + " · " +
-                stringResource(R.string.profile_long_press_hint),
+                stringResource(R.string.review_shell_my_list_hold_hint_phone),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -1557,7 +1624,7 @@ private fun TvLibraryToolbar(
         // Said once here rather than under each of the sections the chips above can open.
         Text(
             pluralStringResource(R.plurals.profile_anime_count, resultCount, resultCount) + " · " +
-                stringResource(R.string.profile_hold_select_hint),
+                stringResource(R.string.review_shell_my_list_hold_hint_tv),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = pagePadding),
@@ -2009,6 +2076,9 @@ private fun HistoryCard(
     onOpenDetails: (HistoryEntry) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Drawn as the detail page names the show; the stored row keeps the name it was saved with.
+    @Suppress("NAME_SHADOWING")
+    val entry = entry.copy(title = rememberStoredTitle(entry.anilistId, entry.title))
     val device = LocalAppDeviceProfile.current
     val poster = rememberPosterElements()
     var actionsVisible by remember { mutableStateOf(false) }
@@ -2200,6 +2270,10 @@ private fun SavedAnimeCard(
     onListChanged: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Drawn as the detail page names the show, whatever name the list service or device saved.
+    val storedTitle = entry.title
+    @Suppress("NAME_SHADOWING")
+    val entry = entry.copy(title = rememberStoredTitle(entry.id, entry.title))
     val device = LocalAppDeviceProfile.current
     val context = LocalContext.current
     val poster = rememberPosterElements()
@@ -2215,6 +2289,7 @@ private fun SavedAnimeCard(
         AnimeListActionsDialog(
             anilistId = entry.id,
             title = entry.title,
+            storedTitle = storedTitle,
             cover = entry.cover,
             metadata = entry.progressLabel(),
             onDismiss = { actionsVisible = false },

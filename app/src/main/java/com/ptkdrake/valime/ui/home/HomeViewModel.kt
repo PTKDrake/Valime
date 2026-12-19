@@ -10,6 +10,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ptkdrake.valime.data.AppGraph
+import com.ptkdrake.valime.data.StoredTitles
 import com.ptkdrake.valime.diagnostics.DiagnosticsLog
 import com.ptkdrake.valime.data.library.LibraryStore
 import com.ptkdrake.valime.data.library.UPCOMING_AIRING_DAYS
@@ -181,12 +182,17 @@ class HomeViewModel : ViewModel() {
         upcoming,
         SettingsStore.hideAiringTomorrowFromContinue,
         clock,
-    ) { history, airing, hideUntilOut, now ->
-        if (!hideUntilOut) {
+        SettingsStore.menuLanguage,
+    ) { history, airing, hideUntilOut, now, _ ->
+        val shown = if (!hideUntilOut) {
             history
         } else {
             history.filterNot { hideFromContinueUntilAired(it, airing, now) }
         }
+        // Each row keeps the name it was saved with; drawn as the detail page names the show.
+        // Display-only: nothing on Home writes these rows back.
+        val language = StoredTitles.language()
+        shown.map { it.copy(title = StoredTitles.main(it.anilistId, it.title, language)) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /**
