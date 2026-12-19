@@ -23,4 +23,6 @@
     <string name="caption_edge_none">None</string>
     <string name="caption_edge_outline">Outline</string>
     <string name="caption_edge_shadow">Shadow</string>
+    <string name="settings_title_gestures_portrait">Swipe gestures upright</string>
+    <string name="settings_desc_gestures_portrait">Brightness, volume and seek swipes also work with the phone upright. Off, they work only in landscape.</string>
 </resources>

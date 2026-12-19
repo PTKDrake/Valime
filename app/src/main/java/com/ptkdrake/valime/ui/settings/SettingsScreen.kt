@@ -394,6 +394,7 @@ fun SettingsScreen(
     val formFactorPreference by SettingsStore.formFactorPreference.collectAsState()
     val playerGestures by SettingsStore.playerGestures.collectAsState()
     val playerSeekGesture by SettingsStore.playerSeekGesture.collectAsState()
+    val playerGesturesInPortrait by SettingsStore.playerGesturesInPortrait.collectAsState()
     val playerStatusBar by SettingsStore.playerStatusBar.collectAsState()
     val playerClock by SettingsStore.playerClock.collectAsState()
     val tvDoubleBackToExit by SettingsStore.tvDoubleBackToExit.collectAsState()
@@ -2217,6 +2218,17 @@ fun SettingsScreen(
                             checked = playerSeekGesture,
                             onCheckedChange = SettingsStore::setPlayerSeekGesture,
                         )
+                    }
+                    // A television has no portrait and no swipes to keep apart from a scroll.
+                    if (!device.isTv) {
+                        item(key = "Swipe gestures upright") {
+                            MidnightSettingSwitchRow(
+                                title = "Swipe gestures upright".settingTitle(),
+                                description = stringResource(R.string.settings_desc_gestures_portrait),
+                                checked = playerGesturesInPortrait,
+                                onCheckedChange = SettingsStore::setPlayerGesturesInPortrait,
+                            )
+                        }
                     }
                     item(key = "Status bar over the player") {
                         MidnightSettingSwitchRow(

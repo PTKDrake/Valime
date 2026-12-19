@@ -23,4 +23,6 @@
     <string name="caption_edge_none">Ninguno</string>
     <string name="caption_edge_outline">Contorno</string>
     <string name="caption_edge_shadow">Sombra</string>
+    <string name="settings_title_gestures_portrait">Gestos en vertical</string>
+    <string name="settings_desc_gestures_portrait">Los gestos de brillo, volumen y avance también funcionan con el móvil en vertical. Desactivados, solo en horizontal.</string>
 </resources>

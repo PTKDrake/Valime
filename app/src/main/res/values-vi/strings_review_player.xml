@@ -23,4 +23,6 @@
     <string name="caption_edge_none">Không</string>
     <string name="caption_edge_outline">Viền</string>
     <string name="caption_edge_shadow">Đổ bóng</string>
+    <string name="settings_title_gestures_portrait">Vuốt khi xem dọc</string>
+    <string name="settings_desc_gestures_portrait">Vuốt chỉnh độ sáng, âm lượng và tua cả khi cầm máy dọc. Tắt thì chỉ hoạt động khi xoay ngang.</string>
 </resources>
