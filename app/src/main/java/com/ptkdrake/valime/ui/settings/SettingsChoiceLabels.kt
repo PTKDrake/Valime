@@ -4,6 +4,11 @@ import android.content.res.Resources
 import com.ptkdrake.valime.R
 import com.ptkdrake.valime.data.remote.DohProvider
 import com.ptkdrake.valime.data.settings.AppBackdropDim
+import com.ptkdrake.valime.data.settings.CaptionBackgroundColor
+import com.ptkdrake.valime.data.settings.CaptionEdgeStyle
+import com.ptkdrake.valime.data.settings.CaptionFont
+import com.ptkdrake.valime.data.settings.CaptionPosition
+import com.ptkdrake.valime.data.settings.CaptionTextColor
 import com.ptkdrake.valime.data.settings.AppBackdropSource
 import com.ptkdrake.valime.data.settings.ClockFormat
 import com.ptkdrake.valime.data.settings.DefaultQuality
@@ -330,3 +335,48 @@ internal fun MalImportProgress.displayLabel(res: Resources): String = when (stag
     }
     MalImportStage.SAVING -> res.getString(R.string.settings_rv_mal_saving)
 }
+
+internal fun CaptionPosition.displayLabel(res: Resources): String = res.getString(
+    when (this) {
+        CaptionPosition.BOTTOM -> R.string.caption_pos_bottom
+        CaptionPosition.TOP -> R.string.caption_pos_top
+    },
+)
+
+internal fun CaptionTextColor.displayLabel(res: Resources): String = res.getString(
+    when (this) {
+        CaptionTextColor.WHITE -> R.string.caption_color_white
+        CaptionTextColor.YELLOW -> R.string.caption_color_yellow
+        CaptionTextColor.CYAN -> R.string.caption_color_cyan
+        CaptionTextColor.GREEN -> R.string.caption_color_green
+        CaptionTextColor.MAGENTA -> R.string.caption_color_magenta
+    },
+)
+
+internal fun CaptionBackgroundColor.displayLabel(res: Resources): String = res.getString(
+    when (this) {
+        CaptionBackgroundColor.BLACK -> R.string.caption_color_black
+        CaptionBackgroundColor.GRAY -> R.string.caption_color_gray
+        CaptionBackgroundColor.NAVY -> R.string.caption_color_navy
+        CaptionBackgroundColor.WHITE -> R.string.caption_color_white
+    },
+)
+
+internal fun CaptionFont.displayLabel(res: Resources): String = res.getString(
+    when (this) {
+        CaptionFont.SANS -> R.string.caption_font_sans
+        CaptionFont.SERIF -> R.string.caption_font_serif
+        CaptionFont.MONOSPACE -> R.string.caption_font_mono
+        CaptionFont.CONDENSED -> R.string.caption_font_narrow
+        CaptionFont.CASUAL -> R.string.caption_font_casual
+        CaptionFont.CURSIVE -> R.string.caption_font_script
+    },
+)
+
+internal fun CaptionEdgeStyle.displayLabel(res: Resources): String = res.getString(
+    when (this) {
+        CaptionEdgeStyle.NONE -> R.string.caption_edge_none
+        CaptionEdgeStyle.OUTLINE -> R.string.caption_edge_outline
+        CaptionEdgeStyle.DROP_SHADOW -> R.string.caption_edge_shadow
+    },
+)
