@@ -43,6 +43,8 @@ internal data class AniDbEpisodeMap(
  *     match is asked by anime id (`?aid=`), which also brings back season packs.
  *  3. **SeaDex** (releases.moe) names the releases its editors judge best for the AniList id, with
  *     the file list of each, so a season pack can be played one episode at a time.
+ *  4. **nekoBT** and **TsukiHime** take the AniList id themselves and list releases per episode, so
+ *     they still answer for a new show that ani.zip has not mapped to AniDB yet.
  *
  * Nyaa's own search is the last resort, by title and episode number, for titles AniDB has not placed.
  * Every source fails soft: one site being down narrows the list, it does not empty it.
@@ -53,7 +55,8 @@ internal class TorrentSearch(
     private val cache: AppCache,
 ) {
     private val client = client.newBuilder()
-        // Short enough that mapping, AnimeTosho and the Nyaa fallback fit TORRENT_SOURCE_ATTEMPT_TIMEOUT_MS.
+        // Short enough that nekoBT's two calls, or mapping then AnimeTosho then Nyaa, fit
+        // TORRENT_SOURCE_ATTEMPT_TIMEOUT_MS.
         .callTimeout(12, TimeUnit.SECONDS)
         .readTimeout(12, TimeUnit.SECONDS)
         .build()
@@ -65,8 +68,10 @@ internal class TorrentSearch(
         support: DecoderSupport,
         subtitleLanguage: String = "eng",
     ): List<TorrentCandidate> = coroutineScope {
-        // SeaDex needs no mapping, so it runs while the mapping is fetched.
+        // These need no AniDB mapping, so they run while it is fetched.
         val seaDex = async { soft("seadex") { seaDex(media.id, episode) } }
+        val nekoBt = async { soft("nekobt") { nekoBt(media.id, episode) } }
+        val tsukiHime = async { soft("tsukihime") { tsukiHime(media.id, episode) } }
         val mapping = runCatching { episodeMap(media.id) }
             .onFailure {
                 if (it is kotlinx.coroutines.CancellationException) throw it
@@ -79,7 +84,9 @@ internal class TorrentSearch(
             val aid = mapping?.anidbAid ?: return@async emptyList()
             soft("animetosho-aid") { animeTosho("aid", aid, TorrentAccuracy.MEDIUM) }
         }
-        var found = seaDex.await() + byEpisode.await() + byAnime.await()
+        val fromNekoBt = nekoBt.await()
+        val fromTsukiHime = tsukiHime.await()
+        var found = seaDex.await() + fromNekoBt + fromTsukiHime + byEpisode.await() + byAnime.await()
         if (rankTorrents(found, episode, preferredHeight, support, subtitleLanguage).size < 3) {
             found = found + soft("nyaa") { nyaa(media, episode) }
         }
@@ -91,6 +98,8 @@ internal class TorrentSearch(
                 "anilistId" to media.id,
                 "episode" to episode,
                 "eid" to (eid ?: -1),
+                "nekobt" to fromNekoBt.size,
+                "tsukihime" to fromTsukiHime.size,
                 "found" to found.size,
                 "offered" to ranked.size,
             ),
@@ -114,6 +123,39 @@ internal class TorrentSearch(
         ttlMs = MAPPING_TTL_MS,
     ) {
         runInterruptible(Dispatchers.IO) { parseAniZipEpisodes(json.parseToJsonElement(get("https://api.ani.zip/v1/episodes?anilist_id=$anilistId"))) }
+    }
+
+    private suspend fun nekoBt(anilistId: Int, episode: Int): List<TorrentCandidate> = runInterruptible(Dispatchers.IO) {
+        // The first page carries the show's episode list; asking again by episode id gets all of that
+        // episode's releases rather than the show's most seeded hundred.
+        val show = json.parseToJsonElement(get(nekoBtUrl("anilist-$anilistId", episodeId = null, limit = 1)))
+        val match = nekoBtEpisode(show, anilistId, episode) ?: return@runInterruptible emptyList()
+        parseNekoBt(json.parseToJsonElement(get(nekoBtUrl(match.mediaId, match.episodeId, limit = 100))), match.episodeId)
+    }
+
+    private fun nekoBtUrl(mediaId: String, episodeId: String?, limit: Int): String =
+        "https://nekobt.to/api/v1/torrents/search".toHttpUrl().newBuilder()
+            .addQueryParameter("media_id", mediaId)
+            .apply { if (episodeId != null) addQueryParameter("episode_ids", episodeId) }
+            .addQueryParameter("sort_by", "seeders")
+            .addQueryParameter("limit", limit.toString())
+            .build()
+            .toString()
+
+    private suspend fun tsukiHime(anilistId: Int, episode: Int): List<TorrentCandidate> {
+        val id = cache.getOrFetch(
+            key = "torrent:tsukihime:v1:$anilistId",
+            serializer = TsukiHimeId.serializer(),
+            ttlMs = MAPPING_TTL_MS,
+            cacheIf = { it.id != null },
+        ) {
+            runInterruptible(Dispatchers.IO) {
+                TsukiHimeId(json.parseToJsonElement(get("$TSUKIHIME/animes/anilist/$anilistId")).obj()?.int("id"))
+            }
+        }.id ?: return emptyList()
+        return runInterruptible(Dispatchers.IO) {
+            parseTsukiHime(json.parseToJsonElement(get("$TSUKIHIME/animes/$id/episodes/$episode?limit=100")))
+        }
     }
 
     private suspend fun animeTosho(param: String, id: Int, accuracy: TorrentAccuracy): List<TorrentCandidate> =
@@ -153,6 +195,7 @@ internal class TorrentSearch(
 
     private companion object {
         const val MAPPING_TTL_MS = 3L * 24 * 60 * 60 * 1000
+        const val TSUKIHIME = "https://api.tsukihime.org/v1"
     }
 }
 
@@ -171,6 +214,93 @@ internal fun parseAniZipEpisodes(root: JsonElement): AniDbEpisodeMap {
         number to eid
     }.toMap()
     return AniDbEpisodeMap(aid, episodes)
+}
+
+@Serializable
+internal data class TsukiHimeId(val id: Int? = null)
+
+/** nekoBT's show id and its id for one episode. */
+internal data class NekoBtEpisode(val mediaId: String, val episodeId: String)
+
+/**
+ * Finds [episode] of AniList's [anilistId] in a nekoBT answer. nekoBT files shows the way TVDB does,
+ * one entry for every season, and says which of its seasons each AniList entry is; a show without
+ * that table is matched by plain episode number only when it has a single season.
+ */
+internal fun nekoBtEpisode(root: JsonElement, anilistId: Int, episode: Int): NekoBtEpisode? {
+    val media = root.obj()?.get("data").obj()?.get("media").obj() ?: return null
+    val mediaId = media.str("id") ?: return null
+    val episodes = (media["episodes"] as? JsonArray)?.mapNotNull { it.obj() }.orEmpty()
+    val entries = (media["anilist"].obj()?.get("entries") as? JsonArray)
+        ?.mapNotNull { it.obj() }
+        ?.filter { it.int("anilist_id") == anilistId }
+        .orEmpty()
+    val found = if (entries.isNotEmpty()) {
+        val entry = entries.singleOrNull { entry ->
+            val start = entry.int("dst_start") ?: return@singleOrNull false
+            val end = entry.int("dst_end")
+            episode >= start && (end == null || episode <= end)
+        } ?: return null
+        val ratio = (entry["ratio"] as? JsonPrimitive)?.content
+        if (ratio != null && ratio != "null" && ratio.toDoubleOrNull() != 1.0) return null
+        val season = entry.int("season") ?: return null
+        val mapped = (entry.int("src_start") ?: return null) + episode - (entry.int("dst_start") ?: return null)
+        entry.int("src_end")?.let { if (mapped > it) return null }
+        episodes.singleOrNull { it.int("season") == season && it.int("episode") == mapped }
+    } else {
+        if (episodes.mapNotNull { it.int("season") }.filter { it > 0 }.toSet().size > 1) return null
+        episodes.singleOrNull { it.int("season") != 0 && it.int("episode") == episode }
+    }
+    val episodeId = found?.int("id") ?: return null
+    return NekoBtEpisode(mediaId, episodeId.toString())
+}
+
+/** nekoBT's torrent search, keeping releases filed against [episodeId]. Season packs list every episode they hold. */
+internal fun parseNekoBt(root: JsonElement, episodeId: String): List<TorrentCandidate> {
+    val results = root.obj()?.get("data").obj()?.get("results") as? JsonArray ?: return emptyList()
+    return results.mapNotNull { element ->
+        val item = element.obj() ?: return@mapNotNull null
+        val episodeIds = (item["media_episode_ids"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }.orEmpty()
+        if (episodeId !in episodeIds) return@mapNotNull null
+        val hash = item.str("infohash")?.lowercase()?.takeIf(::isInfoHash) ?: return@mapNotNull null
+        val title = item.str("title")
+            ?: item.str("auto_title")?.replace(NEKOBT_TAGS, "")?.trim()
+            ?: return@mapNotNull null
+        TorrentCandidate(
+            title = title,
+            infoHash = hash,
+            magnet = item.str("magnet")?.let(::withDefaultTrackers) ?: buildMagnet(hash, title),
+            seeders = item.int("seeders"),
+            leechers = item.int("leechers"),
+            sizeBytes = item.long("filesize"),
+            publishedAtEpochSec = item.long("uploaded_at")?.div(1000),
+            accuracy = if (episodeIds.size == 1) TorrentAccuracy.HIGH else TorrentAccuracy.MEDIUM,
+            origin = "nekoBT",
+        )
+    }
+}
+
+private val NEKOBT_TAGS = Regex("""\s*\{Tags:[^}]*\}""")
+
+/** TsukiHime's releases for one episode. It does not count peers, so seeders stay unknown. */
+internal fun parseTsukiHime(root: JsonElement): List<TorrentCandidate> {
+    val results = root.obj()?.get("results") as? JsonArray ?: return emptyList()
+    return results.mapNotNull { element ->
+        val item = element.obj() ?: return@mapNotNull null
+        val hash = item.str("btih")?.lowercase()?.takeIf(::isInfoHash) ?: return@mapNotNull null
+        val title = item.str("name") ?: return@mapNotNull null
+        TorrentCandidate(
+            title = title,
+            infoHash = hash,
+            magnet = buildMagnet(hash, title),
+            seeders = null,
+            leechers = null,
+            sizeBytes = item.long("totalsize"),
+            publishedAtEpochSec = item.long("source_date"),
+            accuracy = TorrentAccuracy.MEDIUM,
+            origin = "TsukiHime",
+        )
+    }
 }
 
 /** AnimeTosho's JSON feed. Its seeder counts above 30k are a sentinel for "never scraped". */

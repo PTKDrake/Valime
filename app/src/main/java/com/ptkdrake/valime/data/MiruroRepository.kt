@@ -3117,8 +3117,9 @@ class MiruroRepository(
         const val WEBVIEW_SOURCE_ATTEMPT_TIMEOUT_MS = 25_000L
 
         /**
-         * The torrent search: ani.zip mapping, then AnimeTosho, then Nyaa if too little was found,
-         * each capped at 12s by TorrentSearch's client. No swarm is joined at this point.
+         * The torrent search: nekoBT (two calls) and TsukiHime alongside ani.zip mapping then
+         * AnimeTosho, then Nyaa if too little was found, each call capped at 12s by TorrentSearch's
+         * client. No swarm is joined at this point.
          */
         const val TORRENT_SOURCE_ATTEMPT_TIMEOUT_MS = 45_000L
         const val INTERACTIVE_SOURCE_TIMEOUT_MS = 120_000L
