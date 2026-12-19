@@ -18,7 +18,10 @@
         <!-- The launcher entry stays on MainActivity itself, exactly as before the phone flavor's
              icon colours: a pinned Fire TV tile points at this component, and moving it would drop
              every one of them. The TV icon does not follow the theme. -->
-        <activity android:name="com.ptkdrake.valime.MainActivity">
+        <!-- android:exported is set on this activity in src/main. -->
+        <activity
+            android:name="com.ptkdrake.valime.MainActivity"
+            tools:ignore="IntentFilterExportedReceiver">
             <meta-data
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />

@@ -73,7 +73,7 @@ data class SubtitleCueTime(
  * with a broken cue in it is still perfectly good for choosing a line from.
  */
 fun parseSubtitleCueTimes(content: String): List<SubtitleCueTime> {
-    val text = content.removePrefix("﻿")
+    val text = content.removePrefix("\uFEFF")
     val cues = if (text.lineSequence().any { it.trimStart().startsWith("Dialogue:", ignoreCase = true) }) {
         parseAssCueTimes(text)
     } else {

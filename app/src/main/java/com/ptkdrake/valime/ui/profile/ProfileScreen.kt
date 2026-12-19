@@ -2772,6 +2772,9 @@ private fun String.toDisplayLabel(): String = when (this) {
     "PAUSED" -> stringResource(R.string.profile_status_paused)
     "COMPLETED" -> stringResource(R.string.profile_status_completed)
     "DROPPED" -> stringResource(R.string.profile_status_dropped)
-    else -> lowercase().replace('_', ' ').replaceFirstChar { it.titlecase(Locale.getDefault()) }
+    else -> {
+        val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0] ?: Locale.ROOT
+        lowercase(locale).replace('_', ' ').replaceFirstChar { it.titlecase(locale) }
+    }
 }
 

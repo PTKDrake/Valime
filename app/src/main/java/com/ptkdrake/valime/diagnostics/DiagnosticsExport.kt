@@ -66,6 +66,7 @@ internal object DiagnosticsExport {
      * Q and up: MediaStore owns Downloads, and `IS_PENDING` keeps the row hidden until the bytes
      * are there so a file manager cannot show a half-written zip.
      */
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.Q)
     private fun insertViaMediaStore(context: Context, report: File, name: String): String? {
         val resolver = context.contentResolver
         val values = ContentValues().apply {

@@ -54,6 +54,10 @@ jobs:
         with:
           cache-read-only: true
 
+      - name: Install Android platform 37.2
+        # compileSdk is 37.2 (Compose 1.13 requires it) and runner images may not have it yet.
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" > /dev/null
+
       - name: Write the signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}

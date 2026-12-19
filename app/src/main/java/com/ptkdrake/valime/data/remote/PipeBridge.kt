@@ -599,6 +599,8 @@ object PipeBridge {
         // issued from inside the interstitial — already on miruro's origin — is challenged too, so
         // the rule covers XHR and not just documents. There is no arrangement of these parts that
         // gets through; what is missing is a way to drop the header.
+        // webkit 1.18 marks the constant internal; it is still the documented guard.
+        @android.annotation.SuppressLint("RestrictedApi")
         val allowListSupported =
             WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)
         if (allowListSupported) {
