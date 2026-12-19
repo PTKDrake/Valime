@@ -2616,7 +2616,7 @@ class MiruroRepository(
         fun attemptTimeoutFor(provider: String): Long = when {
             provider == interactiveProvider -> INTERACTIVE_SOURCE_TIMEOUT_MS
             // Several sites asked in parallel, and AnimeTosho's search is slow; no swarm is joined yet.
-            ProviderCatalog.isTorrent(provider) -> WEBVIEW_SOURCE_ATTEMPT_TIMEOUT_MS
+            ProviderCatalog.isTorrent(provider) -> TORRENT_SOURCE_ATTEMPT_TIMEOUT_MS
             ProviderCatalog.sourceOf(provider) == ProviderCatalog.Source.MIRURO ->
                 PipeBridge.sourceAttemptTimeoutMs()
             ProviderCatalog.requiresResolverWebView(provider) -> WEBVIEW_SOURCE_ATTEMPT_TIMEOUT_MS
@@ -3115,6 +3115,12 @@ class MiruroRepository(
          * cannot be reached any other way.
          */
         const val WEBVIEW_SOURCE_ATTEMPT_TIMEOUT_MS = 25_000L
+
+        /**
+         * The torrent search: ani.zip mapping, then AnimeTosho, then Nyaa if too little was found,
+         * each capped at 12s by TorrentSearch's client. No swarm is joined at this point.
+         */
+        const val TORRENT_SOURCE_ATTEMPT_TIMEOUT_MS = 45_000L
         const val INTERACTIVE_SOURCE_TIMEOUT_MS = 120_000L
         val INTERACTIVE_CHALLENGE_PROVIDERS = setOf("allanime")
         const val INFO_TTL = 24L * 60 * 60 * 1000

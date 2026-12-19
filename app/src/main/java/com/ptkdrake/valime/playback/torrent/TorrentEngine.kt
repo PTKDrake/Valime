@@ -82,6 +82,8 @@ class OpenTorrent internal constructor(
  */
 object TorrentEngine {
     private const val METADATA_TIMEOUT_MS = 90_000L
+    /** For a caller that cannot be interrupted, such as the proxy once its socket is closed. */
+    private const val READER_GONE = "Torrent reader went away"
     private const val IDLE_RELEASE_MS = 60_000L
     private const val SESSION_IDLE_STOP_MS = 120_000L
     private const val READ_AHEAD_BYTES = 24L * 1024 * 1024
@@ -162,7 +164,7 @@ object TorrentEngine {
      * Blocks; an interrupt (the player releasing the load) ends the wait with [InterruptedIOException].
      */
     @Throws(IOException::class)
-    fun open(request: TorrentStreamRequest): OpenTorrent {
+    fun open(request: TorrentStreamRequest, cancelled: () -> Boolean = { false }): OpenTorrent {
         val key = request.infoHash + ":" + (request.fileName ?: request.episode ?: "")
         open[key]?.takeUnless { it.removed }?.let {
             it.touch()
@@ -193,6 +195,7 @@ object TorrentEngine {
             if (System.currentTimeMillis() - startedAt > METADATA_TIMEOUT_MS) {
                 throw IOException("No peer sent this torrent's file list in ${METADATA_TIMEOUT_MS / 1000}s")
             }
+            if (cancelled()) throw IOException(READER_GONE)
             waitForSignal(500)
         }
         val info = handle.torrentFile() ?: throw IOException("Torrent metadata vanished")
@@ -241,7 +244,15 @@ object TorrentEngine {
      * never read.
      */
     @Throws(IOException::class)
-    fun read(torrent: OpenTorrent, file: RandomAccessFile, position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+    fun read(
+        torrent: OpenTorrent,
+        file: RandomAccessFile,
+        position: Long,
+        buffer: ByteArray,
+        offset: Int,
+        length: Int,
+        cancelled: () -> Boolean = { false },
+    ): Int {
         if (position >= torrent.length) return -1
         torrent.touch()
         lastActivityAt = System.currentTimeMillis()
@@ -250,6 +261,7 @@ object TorrentEngine {
         schedule(torrent, piece)
         while (!torrent.handle.havePiece(piece)) {
             if (torrent.removed) throw IOException("Torrent was closed")
+            if (cancelled()) throw IOException(READER_GONE)
             waitForSignal(500)
             torrent.touch()
         }
@@ -260,12 +272,13 @@ object TorrentEngine {
         return file.read(buffer, offset, count)
     }
 
-    internal fun openFile(torrent: OpenTorrent): RandomAccessFile {
+    internal fun openFile(torrent: OpenTorrent, cancelled: () -> Boolean = { false }): RandomAccessFile {
         // libtorrent creates the file on its first write; wait for the first piece rather than race it.
         val startedAt = System.currentTimeMillis()
         while (!torrent.file.exists()) {
             if (torrent.removed) throw IOException("Torrent was closed")
             if (System.currentTimeMillis() - startedAt > METADATA_TIMEOUT_MS) throw IOException("Torrent file never appeared")
+            if (cancelled()) throw IOException(READER_GONE)
             schedule(torrent, torrent.firstPiece)
             waitForSignal(500)
         }
