@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="review_shell_downloads_explore">Explorar anime</string>
+    <string name="review_shell_simkl_subtitle">Registra lo que ves en %1$s</string>
+    <string name="review_shell_simkl_connecting">Esperando a Simkl…</string>
+    <string name="review_shell_my_list_hold_hint_phone">Mantén pulsado un título para moverlo en tu lista de anime o quitarlo de Seguir viendo</string>
+    <string name="review_shell_my_list_hold_hint_tv">Mantén Seleccionar en un título para moverlo en tu lista de anime o quitarlo de Seguir viendo</string>
+</resources>

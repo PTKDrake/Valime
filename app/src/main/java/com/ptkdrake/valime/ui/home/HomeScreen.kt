@@ -60,6 +60,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
@@ -112,6 +113,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
@@ -190,6 +192,8 @@ fun HomeScreen(
     onScheduleClick: () -> Unit,
     onGenreClick: (String?) -> Unit,
     onNotificationsClick: () -> Unit,
+    /** Home's dice: deals a random pick. Null on a television, whose rail carries it. */
+    onRandomClick: (() -> Unit)? = null,
     tvPrimaryFocusTarget: TvFocusTarget? = null,
     /** Raised by a hold on the television's Home tab; a phone refreshes by pulling instead. */
     tvRefreshRequest: TvRefreshRequest? = null,
@@ -305,11 +309,16 @@ fun HomeScreen(
         modifier = modifier.appCanvas(),
         containerColor = canvasColor(),
         topBar = {
-            ScrollAwareTopBar {
+            // Held in place through the What's new tour: its last step points at the dice up here.
+            ScrollAwareTopBar(
+                visible = com.ptkdrake.valime.ui.components.LocalAppChromeVisible.current ||
+                    com.ptkdrake.valime.ui.tour.WhatsNewTour.active,
+            ) {
                 HomeTopChrome(
                     showWordmark = !device.useNavigationRail,
                     overHero = chromeOverHero,
                     onNotificationsClick = onNotificationsClick,
+                    onRandomClick = onRandomClick,
                     onSearchClick = onSearchClick,
                     onScheduleClick = onScheduleClick,
                     onGenreClick = onGenreClick,
@@ -401,6 +410,7 @@ private fun HomeTopChrome(
     onSearchClick: () -> Unit,
     onScheduleClick: () -> Unit,
     onGenreClick: (String?) -> Unit,
+    onRandomClick: (() -> Unit)? = null,
     backdrop: HazeState? = null,
 ) {
     Column(Modifier.fillMaxWidth().chromeFade(overHero, backdrop)) {
@@ -411,6 +421,30 @@ private fun HomeTopChrome(
                 }
             },
             actions = {
+                // The dice. It used to float over the bottom bar's right-hand end, where it sat on
+                // top of every row's "Expand" as the feed scrolled under it. Up here it shares the
+                // bar with Home's other ways in and covers nothing.
+                if (onRandomClick != null) {
+                    val spin = remember { androidx.compose.animation.core.Animatable(0f) }
+                    val spinScope = rememberCoroutineScope()
+                    val controlFocus0 = rememberFocusFill()
+                    IconButton(
+                        colors = controlFocus0.iconButtonColors(IconButtonDefaults.iconButtonColors()),
+                        onClick = {
+                            spinScope.launch { spin.animateTo(spin.value + 360f, androidx.compose.animation.core.tween(520)) }
+                            onRandomClick()
+                        },
+                        modifier = Modifier
+                            .focusFill(controlFocus0, CircleShape)
+                            .tourTarget(TourTarget.DICE),
+                    ) {
+                        Icon(
+                            Icons.Default.Casino,
+                            contentDescription = stringResource(R.string.browse_random_anime),
+                            modifier = Modifier.graphicsLayer { rotationZ = spin.value },
+                        )
+                    }
+                }
                 val unread by com.ptkdrake.valime.data.reminder.NotificationCenter.unread.collectAsState()
                 val controlFocus1 = rememberFocusFill()
                 IconButton(
@@ -803,7 +837,8 @@ private fun HeroPager(
     var tvHeroHasFocus by remember(heroIds) { mutableStateOf(false) }
     val safeTvPage = tvPage.coerceIn(0, items.lastIndex)
     val pagerIsDragged by pagerState.interactionSource.collectIsDraggedAsState()
-    val heroHeight = topInset + when {
+    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+    val baseHeroHeight = topInset + when {
         device.isTv -> 420.dp
         device.isExpanded -> 360.dp
         device.isTablet -> 320.dp
@@ -815,6 +850,9 @@ private fun HeroPager(
         // this it loses about a ninth.
         else -> 334.dp
     }
+    // A phone on its side is "expanded" by width but only ~430dp tall: the full spotlight would
+    // push its own title below the screen. Keep a strip of the rows below in view instead.
+    val heroHeight = if (device.isTv) baseHeroHeight else minOf(baseHeroHeight, screenHeight * 0.82f)
     if (device.isTv) {
         LaunchedEffect(heroIds, safeTvPage, tvHeroHasFocus) {
             if (items.size <= 1 || tvHeroHasFocus) return@LaunchedEffect
@@ -1237,7 +1275,7 @@ private fun HeroMetaRow(media: Media) {
         val airedEpisodes = media.nextAiringEpisode?.episode?.minus(1) ?: media.episodes
         airedEpisodes?.takeIf { it > 0 }?.let { add(HeroMetaCell(Icons.Default.ClosedCaption, "$it")) }
         media.averageScore?.takeIf { it > 0 }?.let {
-            add(HeroMetaCell(Icons.Default.Star, "$it", iconTint = HERO_STAR_COLOR))
+            add(HeroMetaCell(Icons.Default.Star, com.ptkdrake.valime.ui.components.formatScorePercent(it, res), iconTint = HERO_STAR_COLOR))
         }
         media.duration?.takeIf { it > 0 }?.let { add(HeroMetaCell(Icons.Default.Schedule, res.getString(R.string.browse_minutes_short, it))) }
     }

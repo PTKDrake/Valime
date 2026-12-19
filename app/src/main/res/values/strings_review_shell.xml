@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="review_shell_downloads_explore">Explore anime</string>
+    <string name="review_shell_simkl_subtitle">Track what you watch on %1$s</string>
+    <string name="review_shell_simkl_connecting">Waiting for Simkl…</string>
+    <string name="review_shell_my_list_hold_hint_phone">Long-press a title to move it on your anime list, or to remove it from Continue Watching</string>
+    <string name="review_shell_my_list_hold_hint_tv">Hold Select on a title to move it on your anime list, or to remove it from Continue Watching</string>
+</resources>

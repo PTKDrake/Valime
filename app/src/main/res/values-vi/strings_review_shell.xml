@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="review_shell_downloads_explore">Khám phá anime</string>
+    <string name="review_shell_simkl_subtitle">Ghi lại những gì bạn xem trên %1$s</string>
+    <string name="review_shell_simkl_connecting">Đang chờ Simkl…</string>
+    <string name="review_shell_my_list_hold_hint_phone">Nhấn giữ một tựa để chuyển nó trong danh sách anime, hoặc xoá khỏi Xem tiếp</string>
+    <string name="review_shell_my_list_hold_hint_tv">Giữ nút Chọn trên một tựa để chuyển nó trong danh sách anime, hoặc xoá khỏi Xem tiếp</string>
+</resources>

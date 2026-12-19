@@ -35,7 +35,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.ptkdrake.valime.ui.random.RandomAnimeButton
 import com.ptkdrake.valime.ui.tour.TourTarget
 import com.ptkdrake.valime.ui.tour.tourTarget
 import com.ptkdrake.valime.ui.random.RandomAnimeDialog
@@ -43,6 +42,8 @@ import com.ptkdrake.valime.ui.random.RandomAnimeViewModel
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -116,6 +117,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -713,11 +715,6 @@ private val phoneTabs = listOf(Tab.HOME, Tab.SEARCH, Tab.DOWNLOADS, Tab.MORE, Ta
  */
 private val PhoneNavigationBarHeight = FloatingNavBarExpandedHeight + FloatingNavBarMargin
 
-/** The dice's right edge on the capsule's, which is inset this far from the screen's. */
-private val RandomButtonEndInset = 12.dp
-
-/** Air between the dice and the capsule top, so the two read as a pair rather than as one shape. */
-private val RandomButtonGap = 12.dp
 
 @Composable
 private fun MiruroRoot(
@@ -997,6 +994,12 @@ private fun MiruroRoot(
                             tvHomeRefresh = tvHomeRefresh,
                             tvDetailRefresh = tvDetailRefresh,
                             tabSwipe = tabSwipe,
+                            // Home's dice lives in Home's own top bar; the pick it deals is drawn
+                            // here, over everything.
+                            onRandomClick = {
+                                randomVm.ensurePick()
+                                showRandomPick = true
+                            },
                             modifier = Modifier
                                 .weight(1f)
                                 .swipeBetweenTabs(
@@ -1070,34 +1073,6 @@ private fun MiruroRoot(
                     backdrop = navBackdrop,
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
-            }
-            // Home's dice, over the capsule's right-hand end (or the corner, beside a rail). Home
-            // only: it is a way into the catalogue, and Home is where browsing starts. It stays put
-            // while the feed scrolls, either way: it used to step aside with the top bar on a
-            // downward scroll, which hid it exactly while someone was browsing for something to
-            // watch — and the capsule it sits on never hides, so it read as a button that vanished.
-            if (currentRoute == Routes.HOME && !deviceProfile.isTv && !chromeTakeover.active) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(
-                            end = if (hasPhoneBottomBar) RandomButtonEndInset else 20.dp,
-                            bottom = navBarInset + if (hasPhoneBottomBar) {
-                                PhoneNavigationBarHeight + RandomButtonGap
-                            } else {
-                                20.dp
-                            },
-                        )
-                        .tourTarget(TourTarget.DICE),
-                ) {
-                    RandomAnimeButton(
-                        onClick = {
-                            randomVm.ensurePick()
-                            showRandomPick = true
-                        },
-                        backdrop = navBackdrop,
-                    )
-                }
             }
             if (showRandomPick) {
                 val randomState by randomVm.state.collectAsState()
@@ -1615,6 +1590,13 @@ private fun TvTopNavigationItem(
     }
 }
 
+/**
+ * New-episode alerts are about the shows someone keeps, so Android's notification prompt waits for
+ * the first one they keep: it is asked just after a title is saved to My List, the moment the alert
+ * has an obvious reason to exist. It used to be asked at launch, over a black screen before the
+ * app had drawn anything. Settings ▸ Notifications and the Schedule's reminder bell ask at their
+ * own moment; nothing here ever asks at start-up.
+ */
 @Composable
 private fun NotificationPermissionEffect() {
     val context = LocalContext.current
@@ -1631,26 +1613,40 @@ private fun NotificationPermissionEffect() {
         }
     }
 
-    LaunchedEffect(enabled, device.isTv) {
+    LaunchedEffect(enabled) {
         if (!enabled) {
             AutomaticReleaseManager.cancelAll()
             AiringPollScheduler.sync(context, false)
-            return@LaunchedEffect
         }
-        if (device.isTv || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@LaunchedEffect
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
-            // The launch-wide, freshness-gated effect handles an already-granted permission.
-            // A permission granted by the user in this session still runs immediately above.
-            return@LaunchedEffect
-        }
+    }
+
+    if (device.isTv || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    // Denied when asked, or revoked later in Android's settings: alerts that Android drops would
+    // otherwise still read as on, and the release and airing checks would keep running for nothing.
+    // This never asks.
+    LaunchedEffect(enabled) {
+        if (!enabled) return@LaunchedEffect
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
         val prefs = context.getSharedPreferences("valime_permissions", Context.MODE_PRIVATE)
-        if (!prefs.getBoolean("release_notifications_prompted", false)) {
-            prefs.edit().putBoolean("release_notifications_prompted", true).apply()
-            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
+        if (!granted && prefs.getBoolean("release_notifications_prompted", false)) {
             SettingsStore.setReleaseNotifications(false)
             AutomaticReleaseManager.cancelAll()
             AiringPollScheduler.sync(context, false)
+        }
+    }
+    LaunchedEffect(Unit) {
+        LibraryStore.savedByViewer.collect {
+            if (!SettingsStore.releaseNotifications.value) return@collect
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                return@collect
+            }
+            val prefs = context.getSharedPreferences("valime_permissions", Context.MODE_PRIVATE)
+            if (prefs.getBoolean("release_notifications_prompted", false)) return@collect
+            prefs.edit().putBoolean("release_notifications_prompted", true).apply()
+            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 }
@@ -1686,16 +1682,22 @@ private fun AppNavigationRail(
             }
         }
     }
+    // A phone on its side is about 430dp tall: the name plus six destinations do not fit, and the
+    // rail used to cut Downloads and Settings off with no way to reach them. Off a television the
+    // rail scrolls, and on a short screen it gives the name's row to the destinations.
+    val shortScreen = !device.isTv && LocalConfiguration.current.screenHeightDp < 520
     NavigationRail(
-        modifier = modifier,
+        modifier = if (device.isTv) modifier else modifier.verticalScroll(rememberScrollState()),
         containerColor = MaterialTheme.colorScheme.surface,
-        header = {
-            Text(
-                stringResource(R.string.app_name),
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(vertical = 20.dp),
-            )
+        header = if (shortScreen) null else {
+            {
+                Text(
+                    stringResource(R.string.app_name),
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(vertical = 20.dp),
+                )
+            }
         },
     ) {
         Tab.entries.forEach { tab ->
@@ -1794,9 +1796,12 @@ private fun AppNavHost(
     tvDetailRefresh: TvRefreshRequest? = null,
     /** Makes a swipe between tabs hand over sideways; every other navigation keeps the fade. */
     tabSwipe: TabSwipeState? = null,
+    /** Deals a random pick: Home's dice on a phone or tablet. */
+    onRandomClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val isTv = LocalAppDeviceProfile.current.isTv
     NavHost(
         navController = nav,
         startDestination = Routes.HOME,
@@ -1824,6 +1829,8 @@ private fun AppNavHost(
                         else nav.navigate(Routes.genreSearch(genre)) { launchSingleTop = true }
                     },
                     onNotificationsClick = { nav.navigate(Routes.NOTIFICATIONS) { launchSingleTop = true } },
+                    // A television deals from its navigation rail instead.
+                    onRandomClick = onRandomClick.takeUnless { isTv },
                     tvPrimaryFocusTarget = tvHomePrimaryFocusTarget,
                     tvRefreshRequest = tvHomeRefresh,
                 )
@@ -1897,6 +1904,7 @@ private fun AppNavHost(
                 TvTopNavigationInset {
                     DownloadsScreen(
                         onPlayDownload = { downloadId -> nav.navigate(Routes.download(downloadId)) },
+                        onExplore = { nav.navigateTab(Routes.SEARCH) },
                     )
                 }
             }
