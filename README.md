@@ -6,8 +6,8 @@
 
 <p align="center">
   <strong>Anime, beautifully native on Android — in your language.</strong><br />
-  Multi-source playback, offline downloads, AniList / MAL / Simkl sync, localized titles and
-  synopses, and a remote-first TV experience.
+  Multi-source and torrent playback, offline downloads, AniList / MAL / Simkl sync, localized
+  titles and synopses, and a remote-first TV experience.
 </p>
 
 <p align="center">
@@ -18,7 +18,7 @@
 
 <p align="center">
   <a href="https://github.com/PTKDrake/Valime/releases/latest"><img src="https://img.shields.io/github/v/release/PTKDrake/Valime?style=flat-square&label=release&color=E11D48" alt="Latest GitHub release" /></a>
-  <img src="https://img.shields.io/badge/Android-5.1%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 5.1 and newer" />
+  <img src="https://img.shields.io/badge/Android-9%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 9 and newer" />
   <img src="https://img.shields.io/badge/Kotlin-Jetpack_Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Built with Kotlin and Jetpack Compose" />
   <img src="https://img.shields.io/badge/Android_TV-Fire_TV-FF9900?style=flat-square&logo=amazonfiretv&logoColor=white" alt="Android TV and Fire TV" />
   <img src="https://img.shields.io/badge/License-MIT--0-FACC15?style=flat-square" alt="MIT No Attribution licence" />
@@ -41,7 +41,7 @@ anime titles and synopses.
 
 | Watch your way | Your anime, in your language | Built for the couch |
 | --- | --- | --- |
-| Native Media3 playback across many sources, subtitles in 40 languages, skip intro/outro, quality selection, PiP, casting and offline episodes. | English, Español and Tiếng Việt interface; titles, synopses, genres and trailers shown in the app language, with optional extra title languages under each name. | Large-screen layouts, D-pad navigation, visible focus states, TV-safe spacing and player controls designed for a remote. |
+| Native Media3 playback across many streaming servers and torrent releases, subtitles in 40 languages, skip intro/outro, quality selection, PiP, casting and offline episodes. | English, Español and Tiếng Việt interface; titles, synopses, genres and trailers shown in the app language, with optional extra title languages under each name. | Large-screen layouts, D-pad navigation, visible focus states, TV-safe spacing and player controls designed for a remote. |
 
 ## Screenshots
 
@@ -58,6 +58,16 @@ Shown with the Vietnamese interface.
     <td><a href="showcase/mobile/discover.webp"><img src="showcase/mobile/discover.webp" width="100%" alt="Valime mobile anime discovery and search screen" /></a></td>
     <td><a href="showcase/mobile/details.webp"><img src="showcase/mobile/details.webp" width="100%" alt="Valime mobile anime details screen" /></a></td>
   </tr>
+  <tr>
+    <th width="33%">Watch page &amp; player controls</th>
+    <th width="33%">Streams &amp; torrents in one list</th>
+    <th width="33%">Server &amp; torrent settings</th>
+  </tr>
+  <tr>
+    <td><a href="showcase/mobile/watch.webp"><img src="showcase/mobile/watch.webp" width="100%" alt="Valime watch page with player controls and the episode list" /></a></td>
+    <td><a href="showcase/mobile/sources.webp"><img src="showcase/mobile/sources.webp" width="100%" alt="Valime source picker listing streaming servers and torrent releases side by side" /></a></td>
+    <td><a href="showcase/mobile/settings.webp"><img src="showcase/mobile/settings.webp" width="100%" alt="Valime server settings with default source type and torrent options" /></a></td>
+  </tr>
 </table>
 
 <p align="center">
@@ -73,7 +83,12 @@ Shown with the Vietnamese interface.
   translated, and refreshed from TMDB whenever a detail page opens, new series included. Extra
   title languages (for example English and Japanese) can be shown under each name.
 - **Multiple streaming sources:** automatic discovery and fallback across many providers, with
-  server priority and sub/dub language filtering.
+  server priority. One source picker, in portrait and fullscreen, lists every server and every
+  torrent release as its own row, with Stream/Torrent, Sub/Dub and name filters.
+- **Torrent streaming:** optional. Finds releases on AnimeTosho, SeaDex and Nyaa, ranks them by
+  resolution, codec support and seeders, and starts playing while the episode downloads. Wi-Fi
+  only by default, with an upload limit, preferred resolution and cache size in Settings. A default
+  source type (Stream, Torrent or All) decides what an episode opens on.
 - **Native video player:** Media3 playback with quality selection, audio tracks, provider captions,
   subtitle-file import, optional OpenSubtitles search with a 40-language picker, caption styling
   and timing, playback speed, content scaling, gestures, PiP and casting controls.
@@ -137,7 +152,7 @@ The TV build is the same app tuned for the living room. It leaves out Google Cas
 cast *ends up*, and Fire TV cannot load the Cast module), which makes it smaller and removes a
 class of start-up failure. Both builds share one application id, so either updates in place.
 
-**Compatibility:** Android 5.1 / Fire OS 5 (API 22) or newer.
+**Compatibility:** Android 9 / Fire OS 7 (API 28) or newer.
 
 ## Support
 
@@ -152,7 +167,7 @@ and attach the diagnostics ZIP from Settings when it helps.
 ### Requirements
 
 - JDK 17 or newer
-- Android SDK with platform 37 (the app targets API 36)
+- Android SDK with platform 37.2 (Compose 1.13 needs it; the app targets API 36)
 - The included Gradle wrapper (Gradle 9.9)
 
 ### Optional keys
@@ -179,13 +194,15 @@ secret), but a fork should register its own and replace them.
 ./gradlew assembleMobileDebug          # phone/tablet debug build
 ./gradlew assembleMobileRelease assembleTvRelease
 ./gradlew testMobileDebugUnitTest
+./gradlew lintMobileDebug lintTvDebug # CI runs these too
 ```
 
 The app builds in two product flavors — `mobile` and `tv` — and each produces a universal APK plus
 `arm64-v8a` and `armeabi-v7a` splits, named as in the tables above.
 
-Release builds are signed with `keystore/valime-release.jks` (gitignored). **Keep a backup of it
-off this machine:** Android refuses an update signed with a different key, so losing it strands
+Release builds are signed with the key that `keystore.properties` points to (`storeFile`,
+`storePassword`, `keyAlias`, `keyPassword`; gitignored). **Keep a backup of the key off this
+machine:** Android refuses an update signed with a different key, so losing it strands
 every existing install.
 
 ### Generated assets
