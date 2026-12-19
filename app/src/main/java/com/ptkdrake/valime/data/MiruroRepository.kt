@@ -165,6 +165,8 @@ internal fun languageGatedAttemptOrder(
     fun isWanted(name: String): Boolean =
         wantedLanguage != null && declaredLanguage(name)?.equals(wantedLanguage, ignoreCase = true) == true
     val kept = ordered.filter { name ->
+        // A manual-only server (torrent) is never reached by walking: only by being chosen.
+        if (ProviderCatalog.isManualOnly(name) && name.lowercase() !in handPicked) return@filter false
         declaredLanguage(name) == null || name.lowercase() in handPicked || isWanted(name)
     }
     val wanted = kept.filter(::isWanted)
@@ -2404,7 +2406,7 @@ class MiruroRepository(
         // not spending them is most of the point of turning one off.
         val asked = ProviderCatalog.providersForCountry(
             ProviderCatalog.enabledProviders(
-                ProviderCatalog.anivexaProvidersFor(hideAdult),
+                ProviderCatalog.anivexaProvidersFor(hideAdult, includeTorrent = SettingsStore.torrentStreaming.value),
                 SettingsStore.disabledProviders.value,
             ),
             seed?.countryOfOrigin,
@@ -2594,11 +2596,27 @@ class MiruroRepository(
          */
         honorCooldownForPreferred: Boolean = true,
     ): SourceResolution {
+        // With torrents as the default kind, an episode nobody chose a server for opens on Torrent,
+        // as if it had been picked: alone first, then the walk, so a stream answering sooner in a
+        // race cannot beat a swarm that needs a few seconds to find its release.
+        @Suppress("NAME_SHADOWING")
+        val preferred = if (
+            preferred.equals(DEFAULT_PREFERRED_PROVIDER, ignoreCase = true) &&
+            SettingsStore.defaultSourceKind.value == com.ptkdrake.valime.data.settings.DefaultSourceKind.TORRENT &&
+            episodes.providerNames.any { ProviderCatalog.isTorrent(it) } &&
+            excludedProviders.none { ProviderCatalog.isTorrent(it) }
+        ) {
+            ProviderCatalog.TORRENT
+        } else {
+            preferred
+        }
         val interactiveProvider = preferred.lowercase().takeIf {
             allowInteractiveChallenges && it in INTERACTIVE_CHALLENGE_PROVIDERS
         }
         fun attemptTimeoutFor(provider: String): Long = when {
             provider == interactiveProvider -> INTERACTIVE_SOURCE_TIMEOUT_MS
+            // Several sites asked in parallel, and AnimeTosho's search is slow; no swarm is joined yet.
+            ProviderCatalog.isTorrent(provider) -> WEBVIEW_SOURCE_ATTEMPT_TIMEOUT_MS
             ProviderCatalog.sourceOf(provider) == ProviderCatalog.Source.MIRURO ->
                 PipeBridge.sourceAttemptTimeoutMs()
             ProviderCatalog.requiresResolverWebView(provider) -> WEBVIEW_SOURCE_ATTEMPT_TIMEOUT_MS

@@ -203,7 +203,26 @@ object ProviderCatalog {
         // while adult content is hidden. Its catalogue is the cached sitemap, so a lookup costs no
         // request once that is warm, and the stream is header-free DASH — see HStreamProvider.
         "hanime", "hentaihaven", "hstream",
+        // torrent (2026-12-19) is the BitTorrent server: releases found through AniDB, AnimeTosho,
+        // SeaDex and Nyaa, played from the swarm (playback/torrent). It is asked about a title only
+        // while the viewer has turned it on ([anivexaProvidersFor]) and is never an automatic choice
+        // ([isManualOnly]), because it joins a swarm and uploads while it plays.
+        TORRENT,
     )
+
+    const val TORRENT = "torrent"
+
+    fun isTorrent(provider: String): Boolean = provider.equals(TORRENT, ignoreCase = true)
+
+    /**
+     * Servers an automatic walk never lands on: they play only when picked by hand or ranked in
+     * Settings' server priority. Torrent is the one, for what choosing it means — uploading — and
+     * because it can spend a minute finding peers where every other server answers in seconds,
+     * unless the viewer made torrents a default source kind in Settings.
+     */
+    fun isManualOnly(provider: String): Boolean = isTorrent(provider) &&
+        com.ptkdrake.valime.data.settings.SettingsStore.defaultSourceKind.value ==
+        com.ptkdrake.valime.data.settings.DefaultSourceKind.STREAM
 
     /**
      * The one language a server's streams are in, for servers that are not in English.
@@ -292,8 +311,10 @@ object ProviderCatalog {
     fun isAdultOnly(provider: String): Boolean = provider in adultProviders
 
     /** The providers to query for [hideAdult]; the adult-only ones drop out when it is set. */
-    fun anivexaProvidersFor(hideAdult: Boolean): List<String> =
-        if (hideAdult) anivexaProviders.filterNot(::isAdultOnly) else anivexaProviders
+    fun anivexaProvidersFor(hideAdult: Boolean, includeTorrent: Boolean = false): List<String> =
+        anivexaProviders
+            .filterNot { hideAdult && isAdultOnly(it) }
+            .filterNot { !includeTorrent && isTorrent(it) }
 
     /**
      * [providers] without the servers the viewer switched off in Settings.
@@ -514,7 +535,7 @@ object ProviderCatalog {
      * were then verified end to end on a Galaxy S25.
      */
     fun supportsOfflineDownload(provider: String): Boolean =
-        isNative(provider) || provider in nativelyResolvableEmbeds
+        !isTorrent(provider) && (isNative(provider) || provider in nativelyResolvableEmbeds)
 
     /**
      * The servers that play first when the viewer has ranked nothing, in this order — the ones
@@ -563,8 +584,9 @@ object ProviderCatalog {
     // Superseded 2026-09-27 by [defaultPriority], which now owns the head of this list.
     private val leaders = defaultPriority
     private val order = leaders +
-        (miruroOrder + anivexaProviders).filterNot { it in leaders }
-            .sortedByDescending { it in fastProviders }
+        (miruroOrder + anivexaProviders).filterNot { it in leaders || isTorrent(it) }
+            .sortedByDescending { it in fastProviders } +
+        TORRENT
 
     /**
      * Native servers that belong to one catalogue-native title and nothing else. They resolve like
@@ -659,6 +681,7 @@ object ProviderCatalog {
         "hstream" -> "HStream"
         "onepace" -> "One Pace"
         "uniquestream" -> "UniqueStream"
+        TORRENT -> "Torrent"
         else -> provider.replaceFirstChar { it.uppercase() }
     }
 }

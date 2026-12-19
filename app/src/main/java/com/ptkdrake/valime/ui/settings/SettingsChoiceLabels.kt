@@ -18,6 +18,10 @@ import com.ptkdrake.valime.data.settings.DownloadQuality
 import com.ptkdrake.valime.data.settings.FormFactorPreference
 import com.ptkdrake.valime.data.settings.GlassSection
 import com.ptkdrake.valime.data.settings.PlaybackBufferSize
+import com.ptkdrake.valime.data.settings.DefaultSourceKind
+import com.ptkdrake.valime.data.settings.TorrentCacheSize
+import com.ptkdrake.valime.data.settings.TorrentResolution
+import com.ptkdrake.valime.data.settings.TorrentUploadLimit
 import com.ptkdrake.valime.data.settings.PlayerContentScale
 import com.ptkdrake.valime.data.settings.PosterElement
 import com.ptkdrake.valime.data.settings.PreferredAudioLanguage
@@ -378,5 +382,36 @@ internal fun CaptionEdgeStyle.displayLabel(res: Resources): String = res.getStri
         CaptionEdgeStyle.NONE -> R.string.caption_edge_none
         CaptionEdgeStyle.OUTLINE -> R.string.caption_edge_outline
         CaptionEdgeStyle.DROP_SHADOW -> R.string.caption_edge_shadow
+    },
+)
+
+internal fun TorrentUploadLimit.displayLabel(res: Resources): String = res.getString(
+    when (this) {
+        TorrentUploadLimit.MINIMAL -> R.string.torrent_upload_minimal
+        TorrentUploadLimit.LOW -> R.string.torrent_upload_low
+        TorrentUploadLimit.HIGH -> R.string.torrent_upload_high
+        TorrentUploadLimit.UNLIMITED -> R.string.torrent_upload_unlimited
+    },
+)
+
+internal fun TorrentResolution.displayLabel(res: Resources): String =
+    if (this == TorrentResolution.ANY) res.getString(R.string.torrent_resolution_any) else label
+
+/** Sizes are written the same way in every language this app ships. */
+internal fun TorrentCacheSize.displayLabel(): String = label
+
+internal fun DefaultSourceKind.displayLabel(res: Resources): String = res.getString(
+    when (this) {
+        DefaultSourceKind.STREAM -> R.string.source_kind_stream
+        DefaultSourceKind.TORRENT -> R.string.source_kind_torrent
+        DefaultSourceKind.ALL -> R.string.source_kind_all
+    },
+)
+
+internal fun DefaultSourceKind.displayDescription(res: Resources): String = res.getString(
+    when (this) {
+        DefaultSourceKind.STREAM -> R.string.source_kind_stream_desc
+        DefaultSourceKind.TORRENT -> R.string.source_kind_torrent_desc
+        DefaultSourceKind.ALL -> R.string.source_kind_all_desc
     },
 )

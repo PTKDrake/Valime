@@ -32,3 +32,8 @@
     native <methods>;
 }
 -dontwarn fr.acinq.secp256k1.**
+
+# libtorrent4j is a SWIG binding: the native side calls back into these classes by name (alerts,
+# directors), which R8 cannot see.
+-keep class org.libtorrent4j.** { *; }
+-dontwarn org.libtorrent4j.**

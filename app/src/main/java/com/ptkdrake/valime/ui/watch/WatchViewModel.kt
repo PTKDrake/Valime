@@ -1706,6 +1706,31 @@ class WatchViewModel : ViewModel() {
     /** The merged episode catalog, for callers that resolve episodes outside the current one. */
     fun episodeCatalog(): EpisodesResult = mergedEpisodes
 
+    /** The episode whose torrent releases were last asked for, so each is searched once. */
+    private var torrentLookupEpisode: Double? = null
+
+    /** Searches this episode's torrent releases for the picker, without playing any. */
+    fun loadTorrentReleases() {
+        val data = (_state.value as? UiState.Success)?.data ?: return
+        if (!SettingsStore.torrentStreaming.value) return
+        val number = data.current.number
+        if (torrentLookupEpisode == number) return
+        if (com.ptkdrake.valime.data.torrent.TorrentReleases.forEpisode(anilistId, number.toInt()).isNotEmpty()) return
+        val pipeId = mergedEpisodes.provider(ProviderCatalog.TORRENT)
+            ?.episodes(Category.SUB)
+            ?.firstOrNull { it.number == number }
+            ?.pipeId ?: return
+        torrentLookupEpisode = number
+        viewModelScope.launch {
+            runCatching {
+                repo.sources(pipeId, ProviderCatalog.TORRENT, SourceVariant.defaultFor(Category.SUB), anilistId)
+            }.onFailure {
+                it.rethrowIfCancellation()
+                DiagnosticsLog.event("Watch torrent release lookup failed episode=$number ${it.javaClass.simpleName}")
+            }
+        }
+    }
+
     fun changeSource(providerName: String, variantRoute: String) {
         DiagnosticsLog.event("Watch changeSource requested provider=$providerName variant=$variantRoute")
         switchSource(providerName, variantRoute, rememberProvider = false)
@@ -3177,7 +3202,7 @@ internal fun shouldRetryWithMergedCatalog(
  * by hand still resolves it normally.
  */
 internal fun validatesDuringPlayback(provider: String): Boolean =
-    provider != "allanime" && !ProviderCatalog.requiresResolverWebView(provider)
+    provider != "allanime" && !ProviderCatalog.requiresResolverWebView(provider) && !ProviderCatalog.isTorrent(provider)
 
 private fun bestHls(streams: List<StreamItem>): StreamItem? = streams
     .filter(StreamItem::isHls)

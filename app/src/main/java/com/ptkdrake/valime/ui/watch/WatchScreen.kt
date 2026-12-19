@@ -118,6 +118,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalConfiguration
+import com.ptkdrake.valime.ui.theme.appCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -527,13 +528,39 @@ fun WatchScreen(
                     showSlowNote = true
                 }
                 val loadingStatus by vm.loadingStatus.collectAsState()
-                LoadingBox(
-                    message = loadingStatus ?: if (showSlowNote) {
-                        stringResource(R.string.watch_a_finding_source)
-                    } else {
-                        null
-                    },
-                )
+                val loadingMessage = loadingStatus ?: if (showSlowNote) {
+                    stringResource(R.string.watch_a_finding_source)
+                } else {
+                    null
+                }
+                if (device.isTv) {
+                    LoadingBox(message = loadingMessage)
+                } else {
+                    // Same frame and loader as the player below, so the loader doesn't jump.
+                    val landscapeWindow =
+                        LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+                    BoxWithConstraints(
+                        Modifier
+                            .fillMaxSize()
+                            .appCanvas()
+                            .then(
+                                if (statusBarStaysOutsidePlayer(fullscreen, landscapeWindow)) {
+                                    Modifier.statusBarsPadding()
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                    ) {
+                        val frameHeight = if (fullscreen) {
+                            maxHeight
+                        } else {
+                            minOf(maxWidth * 9f / 16f, maxHeight * if (maxWidth > maxHeight) 0.66f else 0.62f)
+                        }
+                        Box(Modifier.fillMaxWidth().height(frameHeight).background(Color.Black)) {
+                            PlayerLoadingCard(title = null, subtitle = loadingMessage)
+                        }
+                    }
+                }
                 BackButton(pauseAndBack, Modifier.align(Alignment.TopStart))
             }
             is UiState.Error -> Column(Modifier.fillMaxSize()) {
@@ -575,6 +602,13 @@ fun WatchScreen(
                 }
 
                 val saved = watchlist.any { it.anilistId == data.anilistId }
+                // Look up torrent releases early so the picker can list them.
+                val torrentLookup by SettingsStore.torrentStreaming.collectAsState()
+                LaunchedEffect(data.anilistId, data.current.number, torrentLookup) {
+                    if (!torrentLookup) return@LaunchedEffect
+                    delay(TORRENT_LOOKUP_DELAY_MS)
+                    vm.loadTorrentReleases()
+                }
                 CompositionLocalProvider(LocalPlayerInPictureInPicture provides inPictureInPicture) {
                 WatchContent(
                     data = data,
@@ -772,34 +806,18 @@ private fun WatchContent(
     // Entries that do not carry this episode stay listed but unselectable, because "this server has
     // nothing for episode 12" is the answer someone opening the panel is looking for.
     val preferredSourceLanguages by SettingsStore.preferredSourceLanguages.collectAsState()
-    val playerSourceOptions = remember(data, preferredSourceLanguages, res) {
-        val preferredLanguages = preferredSourceLanguages.mapTo(linkedSetOf()) { it.label }
-        val isPlaying = { option: WatchSourceOption ->
-            option.provider == data.provider && option.variant == data.pickerVariant
-        }
-        // Playing first, as in the other pickers, so the sheet opens on what is on screen.
-        data.sourceOptions.sortedByDescending(isPlaying).map { option ->
-            val selected = isPlaying(option)
-            PlayerSourceOption(
-                id = "${option.provider}:${option.variant.route}",
-                // The name and second line every other picker shows. This sheet used to show the
-                // provider's internal id ("bee", "anichan") over a bare "SSUB", which said nothing
-                // a viewer could choose by.
-                label = serverTitle(option, data),
-                detail = if (option.hasCurrentEpisode) {
-                    serverDescription(res, option, data, preferredLanguages, selected)
-                } else {
-                    res.getString(R.string.watch_a_no_episode_n, data.current.displayNumber)
-                },
-                selected = selected,
-                enabled = option.hasCurrentEpisode,
-                onSelect = {
-                    if (option.provider != data.provider || option.variant != data.sourceVariant) {
-                        onChangeSource(option.provider, option.variant.route)
-                    }
-                },
-            )
-        }
+    val sourceContext = LocalContext.current
+    val playingTorrentUrl by com.ptkdrake.valime.data.torrent.TorrentReleases.playingUrl.collectAsState()
+    val torrentRevision by com.ptkdrake.valime.data.torrent.TorrentReleases.revision.collectAsState()
+    val playerSourceOptions = remember(data, preferredSourceLanguages, res, playingTorrentUrl, torrentRevision) {
+        watchSourceOptions(
+            data = data,
+            res = res,
+            context = sourceContext,
+            preferredLanguages = preferredSourceLanguages.mapTo(linkedSetOf()) { it.label },
+            playingTorrentUrl = playingTorrentUrl,
+            onChangeSource = onChangeSource,
+        )
     }
     // The same sub/dub the filter row below the player offers, reduced to the one press it is
     // usually worth: which audio, not which of nine servers happens to carry it.
@@ -1312,6 +1330,12 @@ private fun WatchContent(
             // starting. The picture arriving is what ends it, not the URL arriving.
             val awaitingPicture = stream != null && playerKind != "tv-idle" && !playerHasPicture
             val loadingOverlayVisible = (data.isResolving || awaitingPicture) && showLoadingOverlay
+            // Declared here so the player hides its controls until the fade ends.
+            val loadingOverlayAlpha by animateFloatAsState(
+                targetValue = if (loadingOverlayVisible) 1f else 0f,
+                animationSpec = tween(if (loadingOverlayVisible) 150 else 280),
+                label = "loadingOverlayAlpha",
+            )
             // The video and everything the player draws over it keep the device's real density.
             // These overlays are tuned against the picture and against the panel's overscan,
             // neither of which moves when the viewer changes the interface size — and growing
@@ -1492,6 +1516,7 @@ private fun WatchContent(
                         onAddToList = { listStatusDialogVisible = true },
                         onControlsVisibilityChanged = onControlsVisibilityChanged,
                         onPlaybackActiveChanged = { playerHasPicture = it },
+                        loadingOverlayVisible = loadingOverlayVisible || loadingOverlayAlpha > 0f,
                     )
                 }
             }
@@ -1501,11 +1526,6 @@ private fun WatchContent(
             // are quicker than one pour — and a one-frame dip in the condition (the handover
             // between one player reporting and the next, see playerHasPicture) remounted it from
             // empty. While the fade is still running the loader just carries on.
-            val loadingOverlayAlpha by animateFloatAsState(
-                targetValue = if (loadingOverlayVisible) 1f else 0f,
-                animationSpec = tween(if (loadingOverlayVisible) 150 else 280),
-                label = "loadingOverlayAlpha",
-            )
             if (loadingOverlayVisible || loadingOverlayAlpha > 0f) {
                 // Naming what is being opened, rather than spinning over a black rectangle. Which
                 // episode and which server it is trying are the two things worth knowing while a
@@ -1519,31 +1539,13 @@ private fun WatchContent(
                         .background(Color.Black.copy(alpha = 0.55f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        com.ptkdrake.valime.ui.components.WaterFillLogoIndicator(size = 72.dp)
-                        Text(
-                            text = data.seriesTitle,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 32.dp),
-                        )
-                        Text(
-                            text = listOfNotNull(
-                                if (isMovie) null else stringResource(R.string.watch_a_episode_n, data.current.displayNumber),
-                                data.provider,
-                            ).joinToString(" · "),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.68f),
-                            textAlign = TextAlign.Center,
-                        )
-                    }
+                    PlayerLoadingCard(
+                        title = data.seriesTitle,
+                        subtitle = listOfNotNull(
+                            if (isMovie) null else stringResource(R.string.watch_a_episode_n, data.current.displayNumber),
+                            ProviderCatalog.label(data.provider),
+                        ).joinToString(" · "),
+                    )
                 }
             }
             if (
@@ -1648,6 +1650,8 @@ private fun WatchContent(
                     focusRequester = sourceFocus,
                     onToggleFullscreen = onToggleFullscreen,
                     downFocus = tvBrowserFocus.takeIf { tvBrowserVisible },
+                    // On a phone the player has its own source and audio buttons.
+                    showRow = device.isTv || data.chosenStream == null,
                 )
                 data.notice?.let { notice ->
                     Text(
@@ -1723,6 +1727,51 @@ private fun WatchContent(
 }
 
 /** Keep normal pages inset, but release fullscreen as soon as its landscape rotation completes. */
+/** Loader for the player frame; the logo stays centred whatever text is under it. */
+@Composable
+internal fun PlayerLoadingCard(title: String?, subtitle: String?) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        com.ptkdrake.valime.ui.components.WaterFillLogoIndicator(
+            modifier = Modifier.align(Alignment.Center),
+            size = 72.dp,
+        )
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = maxHeight / 2 + 36.dp + 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            if (!title.isNullOrBlank()) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 32.dp),
+                )
+            }
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.68f),
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 32.dp),
+                )
+            }
+        }
+    }
+}
+
+/** Leaves the network to the episode's own startup first. */
+private const val TORRENT_LOOKUP_DELAY_MS = 2_500L
+
 internal fun statusBarStaysOutsidePlayer(fullscreen: Boolean, windowIsLandscape: Boolean): Boolean =
     !fullscreen || !windowIsLandscape
 
@@ -2437,6 +2486,8 @@ private fun MobileWatchDetails(
                 onRequestAllSources = onRequestAllSources,
                 onRetryMiruroSources = onRetryMiruroSources,
                 focusRequester = focusRequester,
+                // On a phone the player has its own source and audio buttons.
+                showRow = device.isTv || data.chosenStream == null,
             )
             data.notice?.let { notice ->
                 Text(
@@ -2618,7 +2669,7 @@ private fun MobileEpisodeRow(
 /** "12 Mar 2024 · 24 min" for an episode row, or null when neither is known. */
 @Composable
 private fun episodeFactsLine(episode: EpisodeItem): String? {
-    val locale = ConfigurationCompat.getLocales(LocalResources.current.configuration)[0] ?: Locale.getDefault()
+    val locale = ConfigurationCompat.getLocales(LocalResources.current.configuration)[0] ?: Locale.ROOT
     val aired = remember(episode.airDate, locale) {
         episodeAirDate(episode.airDate)?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
     }
@@ -2744,7 +2795,11 @@ private fun SourceSelectors(
         )
         val alternateAudio = audioForServer.firstOrNull { it != data.category }
         CompactClickablePill(
-            label = data.sourceVariant.label,
+            label = if (data.category == com.ptkdrake.valime.data.model.Category.DUB) {
+                stringResource(R.string.source_filter_dub)
+            } else {
+                stringResource(R.string.source_filter_sub)
+            },
             enabled = alternateAudio != null,
             active = data.category == com.ptkdrake.valime.data.model.Category.DUB,
             showArrow = false,
@@ -2788,6 +2843,7 @@ private fun SourceSelectors(
             PlayerPanelTheme {
             MobileServerPickerContent(
                 data = data,
+                onChangeSource = onChangeSource,
                 options = sourceChoices,
                 languages = visibleLanguages,
                 preferredLanguages = preferredLanguageLabels,
@@ -2892,8 +2948,8 @@ private fun ColumnScope.TvServerPanelSections(
     )
     MidnightHelper(
         when {
-            data.isRetryingMiruro -> stringResource(R.string.watch_a_reconnecting_choices, options.size)
-            data.isLoadingMoreSources -> stringResource(R.string.watch_a_finding_sources, options.size)
+            data.isRetryingMiruro -> stringResource(R.string.watch_a_reconnecting_choices, options.distinctBy { it.provider }.size)
+            data.isLoadingMoreSources -> stringResource(R.string.watch_a_finding_sources, options.distinctBy { it.provider }.size)
             data.preferredProvider == "auto" -> stringResource(R.string.watch_a_applies_episode_only)
             else -> stringResource(R.string.watch_a_episode_only_pins, ProviderCatalog.label(data.preferredProvider))
         },
@@ -2966,6 +3022,73 @@ private fun ServerChoiceRows(
     }
 }
 
+/**
+ * Every source the pickers offer for this episode — each server's audio tracks, and the torrent's
+ * releases — in the one shape both the player's panel and the phone's sheet draw.
+ */
+internal fun watchSourceOptions(
+    data: WatchData,
+    res: Resources,
+    context: android.content.Context,
+    preferredLanguages: Set<String>,
+    playingTorrentUrl: String?,
+    onChangeSource: (String, String) -> Unit,
+): List<PlayerSourceOption> {
+    val isPlaying = { option: WatchSourceOption ->
+        option.provider == data.provider && option.variant == data.pickerVariant
+    }
+    val subVariants = data.sourceOptions.groupBy { it.provider }
+        .mapValues { (_, options) -> options.count { it.category == com.ptkdrake.valime.data.model.Category.SUB } }
+    val servers = data.sourceOptions.map { option ->
+        val selected = isPlaying(option)
+        PlayerSourceOption(
+            id = "${option.provider}:${option.variant.route}",
+            label = serverTitle(option, data),
+            detail = if (option.hasCurrentEpisode) {
+                serverDescription(res, option, data, preferredLanguages, selected)
+            } else {
+                res.getString(R.string.watch_a_no_episode_n, data.current.displayNumber)
+            },
+            selected = selected,
+            enabled = option.hasCurrentEpisode,
+            onSelect = {
+                if (option.provider != data.provider || option.variant != data.sourceVariant) {
+                    onChangeSource(option.provider, option.variant.route)
+                }
+            },
+            torrent = ProviderCatalog.isTorrent(option.provider),
+            category = option.category,
+            group = option.provider,
+            variantLabel = when {
+                option.category == com.ptkdrake.valime.data.model.Category.DUB -> res.getString(R.string.source_filter_dub)
+                (subVariants[option.provider] ?: 0) > 1 && option.variant == SourceVariant.SOFT_SUB -> res.getString(R.string.source_variant_softsub)
+                (subVariants[option.provider] ?: 0) > 1 && option.variant == SourceVariant.HARD_SUB -> res.getString(R.string.source_variant_hardsub)
+                else -> res.getString(R.string.source_filter_sub)
+            },
+            traits = serverDescription(res, option, data, preferredLanguages, selected, withVariant = false).ifEmpty { null },
+            languages = sourceFilterLanguages(option, data.capabilities),
+            faded = option.recentlyFailed && !selected,
+        )
+    }
+    val torrentPlaying = ProviderCatalog.isTorrent(data.provider)
+    val releases = com.ptkdrake.valime.data.torrent.TorrentReleases
+        .forEpisode(data.anilistId, data.current.number.toInt())
+        .map { stream ->
+            torrentReleaseOption(context, stream, selected = torrentPlaying && stream.url == playingTorrentUrl) {
+                if (torrentPlaying) {
+                    // The player holds every release already; it switches in place and keeps the position.
+                    com.ptkdrake.valime.data.torrent.TorrentReleases.requestSwitch(stream.url)
+                } else {
+                    com.ptkdrake.valime.playback.torrent.TorrentUris.parse(stream.url)?.let {
+                        com.ptkdrake.valime.data.torrent.TorrentReleases.prefer(data.anilistId, data.current.number.toInt(), it.infoHash)
+                    }
+                    onChangeSource(ProviderCatalog.TORRENT, com.ptkdrake.valime.data.model.Category.SUB.api)
+                }
+            }
+        }
+    return servers + releases
+}
+
 /** A server's name as every picker shows it, starred when Settings pins it. */
 private fun serverTitle(option: WatchSourceOption, data: WatchData): String =
     ProviderCatalog.label(option.provider) + if (option.provider == data.preferredProvider) " ★" else ""
@@ -2981,12 +3104,14 @@ private fun serverDescription(
     data: WatchData,
     preferredLanguages: Set<String>,
     selected: Boolean,
+    /** Off for the grouped picker, whose row already shows the audio as its own choices. */
+    withVariant: Boolean = true,
 ): String {
     val server = option.provider
     val languages = visibleSourceLanguages(data.languagesOf(option).sorted(), preferredLanguages)
     return listOfNotNull(
-        res.getString(R.string.watch_a_playing_now).takeIf { selected },
-        option.variant.spokenLabel(res),
+        res.getString(R.string.watch_a_playing_now).takeIf { selected && withVariant },
+        option.variant.spokenLabel(res).takeIf { withVariant },
         languages.joinToString(", ").ifEmpty { null },
         res.getString(R.string.watch_a_has_signs).takeIf { sourceOffersSigns(server, option.variant, data.capabilities) },
         res.getString(R.string.watch_a_fast).takeIf { ProviderCatalog.isFast(server) },
@@ -3006,6 +3131,7 @@ private fun SourceVariant.spokenLabel(res: Resources): String = when (this) {
 @Composable
 private fun MobileServerPickerContent(
     data: WatchData,
+    onChangeSource: (String, String) -> Unit,
     options: List<WatchSourceOption>,
     languages: List<String>,
     preferredLanguages: Set<String>,
@@ -3048,9 +3174,9 @@ private fun MobileServerPickerContent(
                     } else if (data.isLoadingMoreSources) {
                         stringResource(R.string.watch_a_finding_sources, options.size)
                     } else if (data.preferredProvider == "auto") {
-                        stringResource(R.string.watch_a_applies_episode_only_choices, options.size)
+                        stringResource(R.string.watch_a_applies_episode_only_choices, options.distinctBy { it.provider }.size)
                     } else {
-                        stringResource(R.string.watch_a_episode_only_pins_choices, ProviderCatalog.label(data.preferredProvider), options.size)
+                        stringResource(R.string.watch_a_episode_only_pins_choices, ProviderCatalog.label(data.preferredProvider), options.distinctBy { it.provider }.size)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary,
@@ -3058,23 +3184,30 @@ private fun MobileServerPickerContent(
             }
         }
 
-        SourceFilterRow(
-            audio = audio,
-            onAudioChange = onAudioChange,
-            languages = languages,
-            language = language,
-            onLanguageChange = onLanguageChange,
-            stillChecking = !languageFilterIsComplete(data.sourceOptions, data.capabilities),
+        // The same picker as the player's own Sources panel: one row a server, its audio tracks
+        // as the choices on it, and each torrent release as a row of its own.
+        val res = LocalResources.current
+        val context = LocalContext.current
+        val playingTorrentUrl by com.ptkdrake.valime.data.torrent.TorrentReleases.playingUrl.collectAsState()
+        val torrentRevision by com.ptkdrake.valime.data.torrent.TorrentReleases.revision.collectAsState()
+        val pickerOptions = remember(data, preferredLanguages, res, playingTorrentUrl, torrentRevision) {
+            watchSourceOptions(data, res, context, preferredLanguages, playingTorrentUrl, onChangeSource)
+        }
+        val pickerState = rememberSourcePickerState()
+        SourcePickerFilters(
+            state = pickerState,
+            options = pickerOptions,
+            checking = data.isLoadingMoreSources || !languageFilterIsComplete(data.sourceOptions, data.capabilities),
         )
 
         ScrollHintColumn(
             fadeColor = PlayerPanelSurface,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 440.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .heightIn(max = 480.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            ServerChoiceRows(data, options, preferredLanguages, onSelect)
+            SourcePickerRows(pickerOptions, pickerState, data.category, onPicked = onClose)
         }
 
         Row(

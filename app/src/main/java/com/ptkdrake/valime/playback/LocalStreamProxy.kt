@@ -85,7 +85,9 @@ internal object LocalStreamProxy {
      */
     fun publish(context: Context, url: String, headers: Map<String, String>): String {
         val usable = headers.filter { (key, value) -> key.isNotBlank() && value.isNotBlank() }
-        if (!needsLocalStreamProxy(usable) || !url.startsWith("http", ignoreCase = true)) return url
+        // A torrent episode has no URL another app could open at all; this server is its only way out.
+        val torrent = com.ptkdrake.valime.playback.torrent.TorrentUris.isTorrent(url)
+        if (!torrent && (!needsLocalStreamProxy(usable) || !url.startsWith("http", ignoreCase = true))) return url
         val running = runCatching { ensureRunning() }.getOrElse { error ->
             // Better the original URL than none: without headers it may still be an ungated source.
             DiagnosticsLog.throwable("LocalStreamProxy could not bind, handing over the direct URL", error)
@@ -197,7 +199,11 @@ internal object LocalStreamProxy {
         val input = connection.getInputStream().buffered()
         val request = readRequest(input) ?: return respond(output, 400, "Bad Request")
         val entry = entries[request.token] ?: return respond(output, 404, "Not Found")
-        relay(request, entry, output)
+        if (com.ptkdrake.valime.playback.torrent.TorrentUris.isTorrent(entry.url)) {
+            relayTorrent(request, entry, output)
+        } else {
+            relay(request, entry, output)
+        }
         output.flush()
     }
 
@@ -252,6 +258,46 @@ internal object LocalStreamProxy {
         }
     }
 
+    /**
+     * Serves a torrent episode's file with Range support, reading it out of the torrent engine as
+     * its pieces arrive. The head is only written once the file list is known, since until then
+     * there is no length to state.
+     */
+    private fun relayTorrent(request: ProxyRequest, entry: Entry, output: OutputStream) {
+        val torrentRequest = com.ptkdrake.valime.playback.torrent.TorrentUris.parse(entry.url)
+            ?: return respond(output, 404, "Not Found")
+        val torrent = com.ptkdrake.valime.playback.torrent.TorrentEngine.open(torrentRequest)
+        torrent.readers.incrementAndGet()
+        try {
+            val total = torrent.length
+            val range = request.forwardable.firstOrNull { it.first.equals("range", ignoreCase = true) }?.second
+            val (start, end) = parseByteRange(range, total) ?: return respond(output, 416, "Range Not Satisfiable")
+            val partial = range != null
+            val contentType = if (torrent.fileName.endsWith(".mp4", ignoreCase = true)) "video/mp4" else "video/x-matroska"
+            val extra = buildList {
+                add("Accept-Ranges" to "bytes")
+                if (partial) add("Content-Range" to "bytes $start-$end/$total")
+            }
+            respondHeaders(output, if (partial) 206 else 200, contentType, end - start + 1, extra)
+            if (request.method == "HEAD") return
+            com.ptkdrake.valime.playback.torrent.TorrentEngine.openFile(torrent).use { file ->
+                val buffer = ByteArray(64 * 1024)
+                var position = start
+                while (position <= end) {
+                    val wanted = minOf(buffer.size.toLong(), end - position + 1).toInt()
+                    val read = com.ptkdrake.valime.playback.torrent.TorrentEngine.read(torrent, file, position, buffer, 0, wanted)
+                    if (read <= 0) break
+                    output.write(buffer, 0, read)
+                    position += read
+                    lastRequestAt.set(System.currentTimeMillis())
+                }
+            }
+        } finally {
+            torrent.touch()
+            torrent.readers.decrementAndGet()
+        }
+    }
+
     @Synchronized
     fun shutdown() {
         entries.clear()
@@ -298,6 +344,7 @@ internal object LocalStreamProxy {
     private fun reason(code: Int): String = when (code) {
         200 -> "OK"
         206 -> "Partial Content"
+        416 -> "Range Not Satisfiable"
         304 -> "Not Modified"
         else -> "Status $code"
     }
@@ -417,5 +464,29 @@ private class ProgressOutputStream(output: OutputStream) : FilterOutputStream(ou
     private inline fun track(block: () -> Unit) {
         block()
         lastWriteAt.set(System.currentTimeMillis())
+    }
+}
+
+/**
+ * The inclusive byte span a `Range: bytes=` header asks for out of [total], or the whole file for no
+ * header. Null when the range cannot be satisfied. Only the single-range forms players send.
+ */
+internal fun parseByteRange(header: String?, total: Long): Pair<Long, Long>? {
+    if (total <= 0) return null
+    if (header.isNullOrBlank()) return 0L to total - 1
+    val spec = header.trim().removePrefix("bytes=").substringBefore(',').trim()
+    val startText = spec.substringBefore('-').trim()
+    val endText = spec.substringAfter('-', "").trim()
+    return when {
+        startText.isEmpty() -> {
+            val suffix = endText.toLongOrNull()?.takeIf { it > 0 } ?: return null
+            maxOf(0L, total - suffix) to total - 1
+        }
+        else -> {
+            val start = startText.toLongOrNull() ?: return null
+            if (start >= total) return null
+            val end = endText.toLongOrNull()?.coerceAtMost(total - 1) ?: (total - 1)
+            if (end < start) null else start to end
+        }
     }
 }

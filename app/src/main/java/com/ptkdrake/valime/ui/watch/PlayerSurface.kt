@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.ptkdrake.valime.ui.watch
 
 import android.content.ComponentName
@@ -106,6 +108,7 @@ import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.DefaultTrackNameProvider
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
+import com.ptkdrake.valime.playback.torrent.TorrentUris
 import com.ptkdrake.valime.R
 import com.ptkdrake.valime.data.ProviderCatalog
 import com.ptkdrake.valime.data.library.HistoryEntry
@@ -230,6 +233,7 @@ internal fun shouldFailOverStalledPlayback(
     !alreadyTriggered
 
 private const val STREAM_STALL_FAILOVER_MS = 20_000L
+private const val TORRENT_STALL_FAILOVER_MS = 120_000L
 
 /** Media3 player surface backed by [PlaybackService] for PiP and system media controls. */
 @OptIn(UnstableApi::class)
@@ -302,6 +306,12 @@ fun PlayerSurface(
      * until there is one. False again the moment a new stream is prepared.
      */
     onPlaybackActiveChanged: ((Boolean) -> Unit)? = null,
+    /**
+     * True while the caller's loading overlay covers the player. The controls stand down under it
+     * — a dimmed control bar behind a loader read as two things at once — and the player does not
+     * draw a loader of its own on top of the caller's.
+     */
+    loadingOverlayVisible: Boolean = false,
     onPreviousEpisode: (() -> Unit)? = null,
     hasNextEpisode: Boolean = true,
     /** What "next" is when it is the next season rather than an episode of this one ("Season 2"). */
@@ -806,12 +816,15 @@ fun PlayerSurface(
             !allowStallFailover || stallFailoverTriggered
         ) return@LaunchedEffect
 
-        delay(STREAM_STALL_FAILOVER_MS)
+        // A torrent waits on peers, not a CDN: finding a swarm and its file list routinely takes
+        // longer than a stalled server is given, and leaving it early only abandons a join in progress.
+        val stallWindowMs = if (TorrentUris.isTorrent(activeStream.url)) TORRENT_STALL_FAILOVER_MS else STREAM_STALL_FAILOVER_MS
+        delay(stallWindowMs)
         if (!shouldFailOverStalledPlayback(
                 allowFailover = allowStallFailover,
                 playbackState = activeController.playbackState,
                 playWhenReady = activeController.playWhenReady,
-                elapsedMs = STREAM_STALL_FAILOVER_MS,
+                elapsedMs = stallWindowMs,
                 alreadyTriggered = stallFailoverTriggered,
             )
         ) return@LaunchedEffect
@@ -1430,6 +1443,10 @@ fun PlayerSurface(
         if (!inPictureInPicture) return@LaunchedEffect
         tvControlsVisible = false
         phoneControlsVisible = false
+    }
+    // Hide the controls while loading; they stay hidden after it ends.
+    LaunchedEffect(loadingOverlayVisible) {
+        if (loadingOverlayVisible) phoneControlsVisible = false
     }
     CompiledSeparately {
     LaunchedEffect(phoneControlsVisible, phoneControlsInteraction, playbackIsPlaying, device.isTv) {
@@ -2074,6 +2091,14 @@ fun PlayerSurface(
             description = pauseDescription,
         )
 
+        TorrentReleaseSwitchEffect(activeStream.url, nativeQualityStreams) { release ->
+            controller?.let { nextStartPositionMs = it.currentPosition.coerceAtLeast(0) }
+            activeStream = release
+        }
+        if (TorrentUris.isTorrent(activeStream.url) && playbackState == Player.STATE_BUFFERING && !inPictureInPicture) {
+            TorrentBufferingReadout(Modifier.align(Alignment.TopCenter).padding(top = 20.dp))
+        }
+
         // A TV can still have a USB/Bluetooth mouse or air-mouse remote. The native PlayerView is
         // deliberately non-focusable on TV, so give pointer users the same control reveal/hide
         // behavior as a D-pad key. This layer sits below TvPlayerControls: once the bar is visible,
@@ -2118,18 +2143,23 @@ fun PlayerSurface(
         // this handler was removed while the controls were showing and replaced by a single-tap
         // scrim, so double-tap pause worked or failed depending on the overlay's current state.
         // PlayerControlsScaffold is drawn above this surface, leaving its buttons clickable.
+        val phoneControlsShown = phoneControlsVisible && !loadingOverlayVisible
         CompiledSeparately {
         if (controller != null && !device.isTv && !screenLocked) {
             PlayerGestureControls(
                 positionMs = positionMs,
                 durationMs = durationMs,
-                dragGestures = playerGestures,
-                slideToSeek = playerSeekGesture,
+                // Swipes only over bare picture: with the controls up, a drag is far more often a
+                // thumb on its way to the seek bar or a button than a deliberate volume or seek.
+                dragGestures = playerGestures && !phoneControlsShown,
+                slideToSeek = playerSeekGesture && !phoneControlsShown,
                 holdSpeed = holdPlaybackSpeed,
                 holdSpeedEnabled = holdToSpeedEnabled,
                 onTap = {
-                    phoneControlsVisible = !phoneControlsVisible
-                    phoneControlsInteraction++
+                    if (!loadingOverlayVisible) {
+                        phoneControlsVisible = !phoneControlsVisible
+                        phoneControlsInteraction++
+                    }
                 },
                 // The sides seek by ten seconds (the gesture layer commits that through onSeek);
                 // only the middle toggles playback, which is what double-tap did everywhere before.
@@ -2161,7 +2191,7 @@ fun PlayerSurface(
         // Phone controls, shown: the shared control bar (identical to the embed player). Empty
         // video space is handled by the stable PlayerGestureControls surface underneath it.
         CompiledSeparately {
-        if (controller != null && !device.isTv && phoneControlsVisible && !screenLocked) {
+        if (controller != null && !device.isTv && phoneControlsVisible && !screenLocked && !loadingOverlayVisible) {
             PlayerControlsScaffold(
                 seriesTitle = seriesTitle,
                 episodeTitle = episodeTitle,
@@ -2617,7 +2647,7 @@ fun PlayerSurface(
             }
         }
 
-        if (controller == null) {
+        if (controller == null && !loadingOverlayVisible) {
             com.ptkdrake.valime.ui.components.WaterFillLogoIndicator(
                 modifier = Modifier.align(Alignment.Center),
                 size = 72.dp,

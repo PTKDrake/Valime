@@ -43,8 +43,13 @@ internal object DownloadLocationFiles {
                     extension,
                 )
             }
+        // A MediaStore volume is only ever offered from Q up; the else is for the compiler.
         is DownloadLocation.MediaStoreVolume ->
-            uniqueMediaStoreName(context, location, seriesFolder, stem, extension)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                uniqueMediaStoreName(context, location, seriesFolder, stem, extension)
+            } else {
+                uniqueDirectoryName(DeviceDownloadAccess.legacySeriesDirectory(seriesFolder), stem, extension)
+            }
         is DownloadLocation.AppDirectory ->
             uniqueDirectoryName(appSeriesDirectory(location, seriesFolder), stem, extension)
         is DownloadLocation.DocumentTree ->
@@ -76,8 +81,19 @@ internal object DownloadLocationFiles {
                     mimeType = mimeType,
                 )
             }
+        // A MediaStore volume is only ever offered from Q up; the else is for the compiler.
         is DownloadLocation.MediaStoreVolume ->
-            publishToMediaStore(context, source, location, seriesFolder, fileName, mimeType)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                publishToMediaStore(context, source, location, seriesFolder, fileName, mimeType)
+            } else {
+                publishToDirectory(
+                    context = context,
+                    source = source,
+                    directory = DeviceDownloadAccess.legacySeriesDirectory(seriesFolder),
+                    fileName = fileName,
+                    mimeType = mimeType,
+                )
+            }
         is DownloadLocation.AppDirectory -> publishToDirectory(
             context = context,
             source = source,

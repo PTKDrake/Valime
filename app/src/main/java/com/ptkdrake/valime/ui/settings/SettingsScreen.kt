@@ -81,6 +81,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -136,6 +137,10 @@ import com.ptkdrake.valime.data.settings.FormFactorPreference
 import com.ptkdrake.valime.data.settings.MAX_SERVER_PRIORITY
 import com.ptkdrake.valime.data.settings.MenuLanguage
 import com.ptkdrake.valime.data.settings.PlaybackBufferSize
+import com.ptkdrake.valime.data.settings.DefaultSourceKind
+import com.ptkdrake.valime.data.settings.TorrentCacheSize
+import com.ptkdrake.valime.data.settings.TorrentResolution
+import com.ptkdrake.valime.data.settings.TorrentUploadLimit
 import com.ptkdrake.valime.data.settings.VideoCacheSize
 import com.ptkdrake.valime.data.settings.PlayerContentScale
 import com.ptkdrake.valime.data.settings.PosterElement
@@ -269,11 +274,15 @@ private fun videoCacheValue(context: Context, size: VideoCacheSize, budget: Long
 
 /** Which choice picker is open, if any. One value beats a dozen independent booleans. */
 private enum class SettingsPicker {
+    DEFAULT_SOURCE_KIND,
     SKIP_BUTTON_LENGTH,
     WATCHED_THRESHOLD,
     DEFAULT_QUALITY,
     PLAYBACK_BUFFER_SIZE,
     VIDEO_CACHE_SIZE,
+    TORRENT_UPLOAD_LIMIT,
+    TORRENT_RESOLUTION,
+    TORRENT_CACHE_SIZE,
     DEFAULT_PLAYBACK_SPEED,
     HOLD_PLAYBACK_SPEED,
     AUDIO_LANGUAGE,
@@ -359,6 +368,21 @@ fun SettingsScreen(
     val preferDub by SettingsStore.preferDub.collectAsState()
     val defaultQuality by SettingsStore.defaultQuality.collectAsState()
     val playbackBufferSize by SettingsStore.playbackBufferSize.collectAsState()
+    val torrentStreaming by SettingsStore.torrentStreaming.collectAsState()
+    val torrentWifiOnly by SettingsStore.torrentWifiOnly.collectAsState()
+    val defaultSourceKind by SettingsStore.defaultSourceKind.collectAsState()
+    val torrentUploadLimit by SettingsStore.torrentUploadLimit.collectAsState()
+    val torrentResolution by SettingsStore.torrentResolution.collectAsState()
+    val torrentCacheSize by SettingsStore.torrentCacheSize.collectAsState()
+    var torrentCacheUsage by remember { mutableStateOf<Long?>(null) }
+    var torrentCacheRevision by remember { mutableIntStateOf(0) }
+    LaunchedEffect(torrentStreaming, torrentCacheRevision) {
+        torrentCacheUsage = if (torrentStreaming) {
+            withContext(Dispatchers.IO) { com.ptkdrake.valime.playback.torrent.TorrentEngine.cacheSize() }
+        } else {
+            null
+        }
+    }
     val videoCacheSize by SettingsStore.videoCacheSize.collectAsState()
     val videoCacheApplied by MediaCache.appliedBytes.collectAsState()
     val defaultPlaybackSpeed by SettingsStore.defaultPlaybackSpeed.collectAsState()
@@ -521,12 +545,14 @@ fun SettingsScreen(
     }
     // Same television rule the tiles follow: no Display section, so nothing may search into one.
     val res = LocalResources.current
-    val searchEntries = remember(device.isTv, res) {
+    val torrentSearchRows by SettingsStore.torrentStreaming.collectAsState()
+    val searchEntries = remember(device.isTv, res, torrentSearchRows) {
         settingsSearchEntries(
             isTv = device.isTv,
             updateChecks = BuildConfig.UPDATE_CHECKS_ENABLED,
             announcements = NostrUpdateSource.isConfigured,
             discord = BrandLinks.discordInvite != null,
+            torrentStreaming = torrentSearchRows,
         ).localized(res)
     }
     var searchPaneVisible by perScreen.searchPaneVisible
@@ -1429,6 +1455,51 @@ fun SettingsScreen(
             selected = defaultQuality,
             label = { it.displayLabel(res) },
             onSelect = SettingsStore::setDefaultQuality,
+            onDismiss = closePicker,
+        )
+
+        SettingsPicker.DEFAULT_SOURCE_KIND -> MidnightChoicePicker(
+            kicker = stringResource(R.string.settings_section_servers),
+            title = stringResource(R.string.settings_title_default_source_kind),
+            explanation = stringResource(R.string.settings_explain_default_source_kind),
+            options = DefaultSourceKind.entries,
+            selected = defaultSourceKind,
+            label = { it.displayLabel(res) },
+            description = { it.displayDescription(res) },
+            onSelect = SettingsStore::setDefaultSourceKind,
+            onDismiss = closePicker,
+        )
+
+        SettingsPicker.TORRENT_UPLOAD_LIMIT -> MidnightChoicePicker(
+            kicker = stringResource(R.string.settings_title_torrent),
+            title = stringResource(R.string.settings_title_torrent_upload),
+            explanation = stringResource(R.string.settings_explain_torrent_upload),
+            options = TorrentUploadLimit.entries,
+            selected = torrentUploadLimit,
+            label = { it.displayLabel(res) },
+            onSelect = SettingsStore::setTorrentUploadLimit,
+            onDismiss = closePicker,
+        )
+
+        SettingsPicker.TORRENT_RESOLUTION -> MidnightChoicePicker(
+            kicker = stringResource(R.string.settings_title_torrent),
+            title = stringResource(R.string.settings_title_torrent_resolution),
+            explanation = stringResource(R.string.settings_explain_torrent_resolution),
+            options = TorrentResolution.entries,
+            selected = torrentResolution,
+            label = { it.displayLabel(res) },
+            onSelect = SettingsStore::setTorrentResolution,
+            onDismiss = closePicker,
+        )
+
+        SettingsPicker.TORRENT_CACHE_SIZE -> MidnightChoicePicker(
+            kicker = stringResource(R.string.settings_title_torrent),
+            title = stringResource(R.string.settings_title_torrent_cache),
+            explanation = stringResource(R.string.settings_explain_torrent_cache),
+            options = TorrentCacheSize.entries,
+            selected = torrentCacheSize,
+            label = { it.displayLabel() },
+            onSelect = SettingsStore::setTorrentCacheSize,
             onDismiss = closePicker,
         )
 
@@ -2393,6 +2464,71 @@ fun SettingsScreen(
                         value = dohProvider.displayLabel(res),
                         onClick = { openPicker = SettingsPicker.DOH_PROVIDER },
                     )
+                }
+                item(key = "Default source type") {
+                    MidnightSettingRow(
+                        title = "Default source type".settingTitle(),
+                        description = stringResource(R.string.settings_desc_default_source_kind),
+                        value = defaultSourceKind.displayLabel(res),
+                        onClick = { openPicker = SettingsPicker.DEFAULT_SOURCE_KIND },
+                    )
+                }
+                item(key = "Torrent streaming") {
+                    MidnightSettingSwitchRow(
+                        title = "Torrent streaming".settingTitle(),
+                        description = stringResource(R.string.settings_desc_torrent),
+                        checked = torrentStreaming,
+                        onCheckedChange = SettingsStore::setTorrentStreaming,
+                    )
+                }
+                // The rest only mean something once the server exists.
+                if (torrentStreaming) {
+                    item(key = "Torrents on Wi-Fi only") {
+                        MidnightSettingSwitchRow(
+                            title = "Torrents on Wi-Fi only".settingTitle(),
+                            description = stringResource(R.string.settings_desc_torrent_wifi),
+                            checked = torrentWifiOnly,
+                            onCheckedChange = SettingsStore::setTorrentWifiOnly,
+                        )
+                    }
+                    item(key = "Torrent upload speed") {
+                        MidnightSettingRow(
+                            title = "Torrent upload speed".settingTitle(),
+                            description = stringResource(R.string.settings_explain_torrent_upload),
+                            value = torrentUploadLimit.displayLabel(res),
+                            onClick = { openPicker = SettingsPicker.TORRENT_UPLOAD_LIMIT },
+                        )
+                    }
+                    item(key = "Torrent resolution") {
+                        MidnightSettingRow(
+                            title = "Torrent resolution".settingTitle(),
+                            description = stringResource(R.string.settings_explain_torrent_resolution),
+                            value = torrentResolution.displayLabel(res),
+                            onClick = { openPicker = SettingsPicker.TORRENT_RESOLUTION },
+                        )
+                    }
+                    item(key = "Torrent cache") {
+                        MidnightSettingRow(
+                            title = "Torrent cache".settingTitle(),
+                            description = stringResource(R.string.settings_explain_torrent_cache),
+                            value = torrentCacheSize.displayLabel(),
+                            onClick = { openPicker = SettingsPicker.TORRENT_CACHE_SIZE },
+                        )
+                    }
+                    item(key = "Clear torrent cache") {
+                        MidnightSettingRow(
+                            title = "Clear torrent cache".settingTitle(),
+                            description = stringResource(R.string.settings_desc_torrent_clear),
+                            value = torrentCacheUsage?.let { Formatter.formatShortFileSize(context, it) },
+                            enabled = (torrentCacheUsage ?: 0L) > 0L,
+                            onClick = {
+                                scope.launch {
+                                    withContext(Dispatchers.IO) { com.ptkdrake.valime.playback.torrent.TorrentEngine.clearCache() }
+                                    torrentCacheRevision++
+                                }
+                            },
+                        )
+                    }
                 }
             }
 
@@ -3857,7 +3993,7 @@ private fun TvSettingsTwoPane(
     }
     // One requester per category, so Left out of the open section can land on that section's row.
     val railRequesters = remember { mutableMapOf<String, FocusRequester>() }
-    val openRequester = openSection?.id?.let { id -> railRequesters.getOrPut(id) { FocusRequester() } }
+    val openRequester = openSection?.id?.let(railRequesters::requesterFor)
     Row(
         modifier = Modifier
             .fillMaxSize()
@@ -3908,7 +4044,7 @@ private fun TvSettingsTwoPane(
                     selected = tile.id == openSection?.id,
                     badged = tile.id in badgedSections,
                     onClick = { onSelect(tile.id) },
-                    focusRequester = railRequesters.getOrPut(tile.id) { FocusRequester() },
+                    focusRequester = railRequesters.requesterFor(tile.id),
                 )
                 if (tile.id == openSection?.id && openSectionPanel != null) {
                     // Not a focus stop, so nothing would ever scroll it into view on its own: the
@@ -4162,3 +4298,7 @@ private class SettingsScreenState {
 
 private fun overscanLabel(res: Resources, percent: Int): String =
     if (percent == 0) res.getString(R.string.settings_main_off) else res.getString(R.string.settings_main_overscan_each_side, percent)
+
+/** The rail's requester for a section, made on first ask; the map itself is remembered by its caller. */
+private fun MutableMap<String, FocusRequester>.requesterFor(id: String): FocusRequester =
+    getOrPut(id) { FocusRequester() }

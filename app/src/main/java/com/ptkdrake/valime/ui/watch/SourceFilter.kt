@@ -63,6 +63,17 @@ fun filterSourceOptions(
     if (!capability.known || spoken.isEmpty()) language == ASSUMED_LANGUAGE else language in spoken
 }
 
+/** What the language filter may match [option] on: the same rule as [filterSourceOptions]. */
+fun sourceFilterLanguages(
+    option: WatchSourceOption,
+    capabilities: Map<Pair<String, SourceVariant>, SourceCapabilities>,
+): Set<String> {
+    ProviderCatalog.declaredLanguage(option.provider)?.let { return setOf(it) }
+    val capability = capabilities[option.provider to option.variant] ?: SourceCapabilities()
+    val spoken = capability.languagesFor(option.category)
+    return if (!capability.known || spoken.isEmpty()) setOf(ASSUMED_LANGUAGE) else spoken
+}
+
 /**
  * The languages to show for [option]: its server's declared language when it has one (burned-in
  * subtitles report nothing a resolve can read), otherwise what its resolve reported.
@@ -95,6 +106,7 @@ fun sourceOffersDownload(
     variant: SourceVariant,
     capabilities: Map<Pair<String, SourceVariant>, SourceCapabilities>,
 ): Boolean {
+    if (!ProviderCatalog.supportsOfflineDownload(provider)) return false
     val capability = capabilities[provider to variant] ?: SourceCapabilities()
     return if (capability.known) {
         capability.downloadable

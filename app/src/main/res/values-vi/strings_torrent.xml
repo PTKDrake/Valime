@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title_torrent">Phát qua torrent</string>
+    <string name="settings_desc_torrent">Tìm và phát phim từ torrent (AnimeTosho, SeaDex, Nyaa).</string>
+    <string name="settings_title_torrent_wifi">Chỉ dùng torrent qua Wi-Fi</string>
+    <string name="settings_desc_torrent_wifi">Không dùng torrent khi dùng dữ liệu di động.</string>
+    <string name="settings_title_torrent_upload">Tốc độ tải lên torrent</string>
+    <string name="settings_explain_torrent_upload">Giới hạn tốc độ chia sẻ khi xem. Đặt quá thấp có thể làm phim tải chậm hơn.</string>
+    <string name="settings_title_torrent_resolution">Độ phân giải torrent</string>
+    <string name="settings_explain_torrent_resolution">Ưu tiên bản phát hành có độ phân giải này.</string>
+    <string name="settings_title_torrent_cache">Bộ nhớ đệm torrent</string>
+    <string name="settings_explain_torrent_cache">Dung lượng tối đa cho các tập đã xem.</string>
+    <string name="settings_title_torrent_clear">Xoá bộ nhớ đệm torrent</string>
+    <string name="settings_desc_torrent_clear">Xoá các tập torrent đã lưu.</string>
+    <string name="torrent_upload_minimal">Tối thiểu · 16 KB/s</string>
+    <string name="torrent_upload_low">Thấp · 128 KB/s</string>
+    <string name="torrent_upload_high">Cao · 1 MB/s</string>
+    <string name="torrent_upload_unlimited">Không giới hạn</string>
+    <string name="torrent_resolution_any">Bất kỳ</string>
+    <string name="watch_torrent_finding_peers">Đang tìm peer…</string>
+    <string name="watch_torrent_status">%1$d peer · %2$s/s</string>
+    <string name="watch_torrent_releases">Bản phát hành</string>
+    <plurals name="watch_torrent_seeds">
+        <item quantity="other">%d seed</item>
+    </plurals>
+    <string name="watch_torrent_seeds_unknown">Chưa rõ số seed</string>
+    <string name="source_filter_stream">Stream</string>
+    <string name="source_filter_torrent">Torrent</string>
+    <string name="source_filter_sub">Phụ đề</string>
+    <string name="source_filter_dub">Lồng tiếng</string>
+    <string name="source_filter_search">Tìm theo tên</string>
+    <string name="source_filter_empty">Không có nguồn nào khớp bộ lọc</string>
+    <string name="source_filter_name">Tên</string>
+    <string name="source_filter_clear_search">Xoá tìm kiếm</string>
+    <string name="source_filter_reset">Xoá bộ lọc</string>
+    <string name="source_variant_softsub">Softsub</string>
+    <string name="source_variant_hardsub">Hardsub</string>
+    <plurals name="source_more_releases">
+        <item quantity="other">Thêm %d bản phát hành</item>
+    </plurals>
+    <string name="settings_title_default_source_kind">Loại nguồn mặc định</string>
+    <string name="settings_explain_default_source_kind">Dùng khi bạn chưa chọn server. Chọn Torrent hoặc Tất cả sẽ bật phát qua torrent.</string>
+    <string name="source_kind_stream">Stream</string>
+    <string name="source_kind_torrent">Torrent</string>
+    <string name="source_kind_all">Tất cả</string>
+    <string name="source_kind_stream_desc">Chỉ dùng server trực tuyến.</string>
+    <string name="source_kind_torrent_desc">Ưu tiên torrent.</string>
+    <string name="source_kind_all_desc">Dùng cả hai.</string>
+    <string name="source_variant_dual">Phụ đề + Lồng tiếng</string>
+    <string name="settings_desc_default_source_kind">Dùng khi bạn chưa chọn server.</string>
+</resources>

@@ -44,6 +44,8 @@ internal fun settingsSearchEntries(
     announcements: Boolean = NostrUpdateSource.isConfigured,
     /** Whether the Discord row is drawn, which needs an invite. */
     discord: Boolean = BrandLinks.discordInvite != null,
+    /** The torrent rows under the switch are only drawn while torrent streaming is on. */
+    torrentStreaming: Boolean = false,
 ): List<SettingsSearchEntry> = buildList {
     fun section(id: String, title: String, rows: List<Pair<String, List<String>>>) {
         rows.forEach { (row, keywords) -> add(SettingsSearchEntry(id, title, row, keywords)) }
@@ -125,7 +127,18 @@ internal fun settingsSearchEntries(
                 "dns", "doh", "isp", "block", "blocked", "bypass", "resolver", "unblock",
                 "cloudflare", "google", "adguard", "quad9", "region", "censor",
             ),
-        ),
+            "Default source type" to listOf("source", "server", "torrent", "stream", "default", "type", "kind"),
+            "Torrent streaming" to listOf(
+                "torrent", "p2p", "bittorrent", "magnet", "nyaa", "seadex", "animetosho", "swarm",
+                "seed", "peer", "server", "source",
+            ),
+        ) + listOf(
+            "Torrents on Wi-Fi only" to listOf("torrent", "wifi", "mobile data", "metered", "cellular"),
+            "Torrent upload speed" to listOf("torrent", "upload", "seed", "share", "limit", "speed"),
+            "Torrent resolution" to listOf("torrent", "resolution", "quality", "1080", "720", "4k"),
+            "Torrent cache" to listOf("torrent", "cache", "storage", "space", "disk"),
+            "Clear torrent cache" to listOf("torrent", "cache", "clear", "delete", "storage", "space"),
+        ).takeIf { torrentStreaming }.orEmpty(),
     )
     section(
         "accounts", "Accounts & sync",
@@ -318,6 +331,13 @@ internal val settingsTitleRes: Map<String, Int> = mapOf(
     "Brightness and volume gestures" to R.string.settings_main_title_gestures,
     "Drag to seek" to R.string.settings_main_title_drag_seek,
     "Swipe gestures upright" to R.string.settings_title_gestures_portrait,
+    "Default source type" to R.string.settings_title_default_source_kind,
+    "Torrent streaming" to R.string.settings_title_torrent,
+    "Torrents on Wi-Fi only" to R.string.settings_title_torrent_wifi,
+    "Torrent upload speed" to R.string.settings_title_torrent_upload,
+    "Torrent resolution" to R.string.settings_title_torrent_resolution,
+    "Torrent cache" to R.string.settings_title_torrent_cache,
+    "Clear torrent cache" to R.string.settings_title_torrent_clear,
     "Status bar over the player" to R.string.settings_main_title_status_bar,
     "Clock and finishing time" to R.string.settings_main_title_clock,
     "Press Back twice to leave" to R.string.settings_main_title_double_back,

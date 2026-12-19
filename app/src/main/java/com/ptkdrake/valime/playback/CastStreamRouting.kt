@@ -57,7 +57,9 @@ internal object CastStreamRouting {
      * was never going to start; see `PlaybackService.handOverToReceiver`.
      */
     fun canCastQueue(items: List<MediaItem>, playlistKey: String?): Boolean =
-        items.isNotEmpty() && playlistKey == null
+        items.isNotEmpty() && playlistKey == null &&
+            // A torrent is read out of this device's swarm session; a receiver has no address for it.
+            items.none { com.ptkdrake.valime.playback.torrent.TorrentUris.isTorrent(it.localConfiguration?.uri?.toString()) }
 
     /**
      * The one address worth asking [StreamCorsProxy] about before handing this queue over, or null
