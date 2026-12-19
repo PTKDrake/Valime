@@ -158,6 +158,7 @@ import com.ptkdrake.valime.data.settings.UiScale
 import com.ptkdrake.valime.data.settings.MAX_TV_OVERSCAN_PERCENT
 import com.ptkdrake.valime.data.settings.WATCHED_THRESHOLD_MAX_PERCENT
 import com.ptkdrake.valime.data.settings.WATCHED_THRESHOLD_MIN_PERCENT
+import com.ptkdrake.valime.data.update.NostrUpdateSource
 import com.ptkdrake.valime.data.update.UpdateManager
 import com.ptkdrake.valime.diagnostics.DiagnosticShareResult
 import com.ptkdrake.valime.diagnostics.DiagnosticSubmissionDialog
@@ -262,8 +263,8 @@ private data class MalHandoffRequest(
  */
 private fun videoCacheValue(context: Context, size: VideoCacheSize, budget: Long?): String {
     val applied = budget?.takeIf { size != VideoCacheSize.OFF && (size.bytes == null || it < size.bytes) }
-        ?: return size.label
-    return "${size.label} · ${Formatter.formatShortFileSize(context, applied)}"
+        ?: return size.displayLabel(context.resources)
+    return "${size.displayLabel(context.resources)} · ${Formatter.formatShortFileSize(context, applied)}"
 }
 
 /** Which choice picker is open, if any. One value beats a dozen independent booleans. */
@@ -519,7 +520,14 @@ fun SettingsScreen(
     }
     // Same television rule the tiles follow: no Display section, so nothing may search into one.
     val res = LocalResources.current
-    val searchEntries = remember(device.isTv, res) { settingsSearchEntries(isTv = device.isTv).localized(res) }
+    val searchEntries = remember(device.isTv, res) {
+        settingsSearchEntries(
+            isTv = device.isTv,
+            updateChecks = BuildConfig.UPDATE_CHECKS_ENABLED,
+            announcements = NostrUpdateSource.isConfigured,
+            discord = BrandLinks.discordInvite != null,
+        ).localized(res)
+    }
     var searchPaneVisible by perScreen.searchPaneVisible
     val sectionTiles = remember(device.isTv, res) {
         buildList {
@@ -1418,7 +1426,7 @@ fun SettingsScreen(
             explanation = stringResource(R.string.settings_main_explain_default_quality),
             options = DefaultQuality.entries,
             selected = defaultQuality,
-            label = { it.label },
+            label = { it.displayLabel(res) },
             onSelect = SettingsStore::setDefaultQuality,
             onDismiss = closePicker,
         )
@@ -1429,8 +1437,8 @@ fun SettingsScreen(
             explanation = stringResource(R.string.settings_main_explain_buffer_size),
             options = PlaybackBufferSize.entries,
             selected = playbackBufferSize,
-            label = { it.label },
-            description = { it.description },
+            label = { it.displayLabel(res) },
+            description = { it.displayDescription(res) },
             onSelect = SettingsStore::setPlaybackBufferSize,
             onDismiss = closePicker,
         )
@@ -1441,7 +1449,7 @@ fun SettingsScreen(
             explanation = stringResource(R.string.settings_main_explain_video_cache),
             options = VideoCacheSize.entries,
             selected = videoCacheSize,
-            label = { it.label },
+            label = { it.displayLabel(res) },
             description = {
                 when (it) {
                     VideoCacheSize.AUTOMATIC -> res.getString(R.string.settings_main_cache_auto_description)
@@ -1488,7 +1496,7 @@ fun SettingsScreen(
             explanation = stringResource(R.string.settings_main_explain_audio_language),
             options = PreferredAudioLanguage.entries,
             selected = preferredAudioLanguage,
-            label = { it.label },
+            label = { it.displayLabel(res) },
             onSelect = SettingsStore::setPreferredAudioLanguage,
             onDismiss = closePicker,
         )
@@ -1499,7 +1507,7 @@ fun SettingsScreen(
             explanation = stringResource(R.string.settings_main_explain_second_choice),
             options = PreferredAudioLanguage.entries,
             selected = secondaryAudioLanguage,
-            label = { it.label },
+            label = { it.displayLabel(res) },
             onSelect = SettingsStore::setSecondaryAudioLanguage,
             onDismiss = closePicker,
         )
@@ -1510,7 +1518,7 @@ fun SettingsScreen(
             explanation = stringResource(R.string.settings_main_explain_screen_size),
             options = PlayerContentScale.entries,
             selected = playerContentScale,
-            label = { it.label },
+            label = { it.displayLabel(res) },
             onSelect = SettingsStore::setPlayerContentScale,
             onDismiss = closePicker,
         )
@@ -1542,7 +1550,7 @@ fun SettingsScreen(
             explanation = stringResource(R.string.settings_main_explain_download_resolution),
             options = DownloadQuality.entries,
             selected = downloadQuality,
-            label = { it.label },
+            label = { it.displayLabel(res) },
             onSelect = SettingsStore::setDownloadQuality,
             onDismiss = closePicker,
         )
@@ -1561,7 +1569,7 @@ fun SettingsScreen(
             },
             options = DownloadDestination.entries,
             selected = downloadDestination,
-            label = { it.label },
+            label = { it.displayLabel(res) },
             description = {
                 when (it) {
                     DownloadDestination.APP_ONLY -> res.getString(R.string.settings_main_destination_app_only)
@@ -1687,7 +1695,7 @@ fun SettingsScreen(
             explanation = stringResource(R.string.settings_main_explain_discord_status),
             options = DiscordStatus.entries,
             selected = discordStatus,
-            label = { it.label },
+            label = { it.displayLabel(res) },
             onSelect = SettingsStore::setDiscordStatus,
             onDismiss = closePicker,
         )
@@ -1698,7 +1706,7 @@ fun SettingsScreen(
             explanation = stringResource(R.string.settings_main_explain_time_format),
             options = ClockFormat.entries,
             selected = clockFormat,
-            label = { it.label },
+            label = { it.displayLabel(res) },
             onSelect = SettingsStore::setClockFormat,
             onDismiss = closePicker,
         )
@@ -1709,8 +1717,8 @@ fun SettingsScreen(
             explanation = stringResource(R.string.settings_main_explain_background),
             options = ThemeBackground.entries,
             selected = themeBackground,
-            label = { it.label },
-            description = { it.description },
+            label = { it.displayLabel(res) },
+            description = { it.displayDescription(res) },
             onSelect = SettingsStore::setThemeBackground,
             onDismiss = closePicker,
             dismissOnSelect = false,
@@ -1724,7 +1732,7 @@ fun SettingsScreen(
                 it != ThemeAccent.WALLPAPER || wallpaperSeedColor != null || it == themeAccent
             },
             selected = themeAccent,
-            label = { it.label },
+            label = { it.displayLabel(res) },
             leading = { accent -> { ThemeSwatch(accent.swatch(wallpaperSeedColor, themeCustomSeed)) } },
             onSelect = { accent ->
                 SettingsStore.setThemeAccent(accent)
@@ -1746,11 +1754,11 @@ fun SettingsScreen(
             explanation = stringResource(R.string.settings_main_explain_background_image),
             options = AppBackdropSource.entries,
             selected = appBackdropSource,
-            label = { it.label },
+            label = { it.displayLabel(res) },
             description = { source ->
                 when {
                     source == AppBackdropSource.ANIME && appBackdropAnimeTitle != null -> appBackdropAnimeTitle
-                    else -> source.description
+                    else -> source.displayDescription(res)
                 }
             },
             onSelect = { source ->
@@ -1791,8 +1799,8 @@ fun SettingsScreen(
             explanation = stringResource(R.string.settings_main_explain_darken_background),
             options = AppBackdropDim.entries,
             selected = appBackdropDim,
-            label = { it.label },
-            description = { it.description },
+            label = { it.displayLabel(res) },
+            description = { it.displayDescription(res) },
             onSelect = SettingsStore::setAppBackdropDim,
             onDismiss = closePicker,
             dismissOnSelect = false,
@@ -1804,8 +1812,8 @@ fun SettingsScreen(
             explanation = stringResource(R.string.settings_main_explain_colour_style),
             options = ThemeStyle.entries,
             selected = themeStyle,
-            label = { it.label },
-            description = { it.description },
+            label = { it.displayLabel(res) },
+            description = { it.displayDescription(res) },
             onSelect = SettingsStore::setThemeStyle,
             onDismiss = closePicker,
             dismissOnSelect = false,
@@ -1817,8 +1825,8 @@ fun SettingsScreen(
             explanation = stringResource(R.string.settings_main_explain_contrast),
             options = ThemeContrast.entries,
             selected = themeContrast,
-            label = { it.label },
-            description = { it.description },
+            label = { it.displayLabel(res) },
+            description = { it.displayDescription(res) },
             onSelect = SettingsStore::setThemeContrast,
             onDismiss = closePicker,
             dismissOnSelect = false,
@@ -1830,7 +1838,7 @@ fun SettingsScreen(
             explanation = stringResource(R.string.settings_main_explain_ui_scale),
             options = UiScale.entries,
             selected = uiScale,
-            label = { it.label },
+            label = { it.displayLabel(res) },
             onSelect = SettingsStore::setUiScale,
             onDismiss = closePicker,
             // Choosing resizes the app underneath the picker, which is the point: pick it at the
@@ -1858,8 +1866,8 @@ fun SettingsScreen(
             explanation = stringResource(R.string.settings_main_explain_doh),
             options = DohProvider.entries,
             selected = dohProvider,
-            label = { it.label },
-            description = { it.description },
+            label = { it.displayLabel(res) },
+            description = { it.displayDescription(res) },
             onSelect = SettingsStore::setDohProvider,
             onDismiss = closePicker,
             // The point is to try one against a source that was failing, and the next resolver is
@@ -1873,7 +1881,7 @@ fun SettingsScreen(
             explanation = stringResource(R.string.settings_main_explain_layout),
             options = FormFactorPreference.entries,
             selected = formFactorPreference,
-            label = { it.label },
+            label = { it.displayLabel(res) },
             onSelect = SettingsStore::setFormFactorPreference,
             onDismiss = closePicker,
             // The whole interface is rebuilt underneath the picker on each choice, which is the
@@ -2103,7 +2111,7 @@ fun SettingsScreen(
                     MidnightSettingRow(
                         title = "Default quality".settingTitle(),
                         description = stringResource(R.string.settings_main_desc_default_quality),
-                        value = defaultQuality.label,
+                        value = defaultQuality.displayLabel(res),
                         onClick = { openPicker = SettingsPicker.DEFAULT_QUALITY },
                     )
                 }
@@ -2111,7 +2119,7 @@ fun SettingsScreen(
                     MidnightSettingRow(
                         title = "Buffer size".settingTitle(),
                         description = stringResource(R.string.settings_main_desc_buffer_size),
-                        value = playbackBufferSize.label,
+                        value = playbackBufferSize.displayLabel(res),
                         onClick = { openPicker = SettingsPicker.PLAYBACK_BUFFER_SIZE },
                     )
                 }
@@ -2127,7 +2135,7 @@ fun SettingsScreen(
                     MidnightSettingRow(
                         title = "Preferred audio language".settingTitle(),
                         description = stringResource(R.string.settings_main_desc_audio_language),
-                        value = preferredAudioLanguage.label,
+                        value = preferredAudioLanguage.displayLabel(res),
                         onClick = { openPicker = SettingsPicker.AUDIO_LANGUAGE },
                     )
                 }
@@ -2135,7 +2143,7 @@ fun SettingsScreen(
                     MidnightSettingRow(
                         title = "Second choice audio".settingTitle(),
                         description = stringResource(R.string.settings_main_desc_second_audio),
-                        value = secondaryAudioLanguage.label,
+                        value = secondaryAudioLanguage.displayLabel(res),
                         onClick = { openPicker = SettingsPicker.SECONDARY_AUDIO_LANGUAGE },
                     )
                 }
@@ -2143,7 +2151,7 @@ fun SettingsScreen(
                     MidnightSettingRow(
                         title = "Default screen size".settingTitle(),
                         description = stringResource(R.string.settings_main_desc_screen_size),
-                        value = playerContentScale.label,
+                        value = playerContentScale.displayLabel(res),
                         onClick = { openPicker = SettingsPicker.CONTENT_SCALE },
                     )
                 }
@@ -2305,7 +2313,7 @@ fun SettingsScreen(
                     MidnightSettingRow(
                         title = "Download resolution".settingTitle(),
                         description = stringResource(R.string.settings_main_desc_download_resolution),
-                        value = downloadQuality.label,
+                        value = downloadQuality.displayLabel(res),
                         onClick = { openPicker = SettingsPicker.DOWNLOAD_QUALITY },
                     )
                 }
@@ -2313,7 +2321,7 @@ fun SettingsScreen(
                     MidnightSettingRow(
                         title = "Where downloads go".settingTitle(),
                         description = stringResource(R.string.settings_main_desc_download_destination),
-                        value = downloadDestination.label,
+                        value = downloadDestination.displayLabel(res),
                         onClick = { openPicker = SettingsPicker.DOWNLOAD_DESTINATION },
                     )
                 }
@@ -2370,7 +2378,7 @@ fun SettingsScreen(
                     MidnightSettingRow(
                         title = "DNS over HTTPS".settingTitle(),
                         description = stringResource(R.string.settings_main_desc_doh),
-                        value = dohProvider.label,
+                        value = dohProvider.displayLabel(res),
                         onClick = { openPicker = SettingsPicker.DOH_PROVIDER },
                     )
                 }
@@ -2520,7 +2528,7 @@ fun SettingsScreen(
                             MidnightSettingRow(
                                 title = "Status while watching".settingTitle(),
                                 description = stringResource(R.string.settings_main_desc_discord_status),
-                                value = discordStatus.label,
+                                value = discordStatus.displayLabel(res),
                                 onClick = { openPicker = SettingsPicker.DISCORD_STATUS },
                             )
                         }
@@ -2543,13 +2551,16 @@ fun SettingsScreen(
                         onCheckedChange = ::setReleaseNotifications,
                     )
                 }
-                item(key = "Announcements") {
-                    MidnightSettingSwitchRow(
-                        title = "Announcements".settingTitle(),
-                        description = stringResource(R.string.settings_main_desc_announcements),
-                        checked = announcements,
-                        onCheckedChange = SettingsStore::setAnnouncements,
-                    )
+                // Announcements arrive signed with the Nostr key; with none set, nothing can arrive.
+                if (NostrUpdateSource.isConfigured) {
+                    item(key = "Announcements") {
+                        MidnightSettingSwitchRow(
+                            title = "Announcements".settingTitle(),
+                            description = stringResource(R.string.settings_main_desc_announcements),
+                            checked = announcements,
+                            onCheckedChange = SettingsStore::setAnnouncements,
+                        )
+                    }
                 }
             }
 
@@ -2639,7 +2650,7 @@ fun SettingsScreen(
                     MidnightSettingRow(
                         title = "Background".settingTitle(),
                         description = stringResource(R.string.settings_main_desc_background),
-                        value = themeBackground.label,
+                        value = themeBackground.displayLabel(res),
                         onClick = { openPicker = SettingsPicker.THEME_BACKGROUND },
                     )
                 }
@@ -2648,8 +2659,8 @@ fun SettingsScreen(
                         title = "Background image".settingTitle(),
                         description = stringResource(R.string.settings_main_desc_background_image),
                         value = when (appBackdropSource) {
-                            AppBackdropSource.ANIME -> appBackdropAnimeTitle ?: appBackdropSource.label
-                            else -> appBackdropSource.label
+                            AppBackdropSource.ANIME -> appBackdropAnimeTitle ?: appBackdropSource.displayLabel(res)
+                            else -> appBackdropSource.displayLabel(res)
                         },
                         onClick = { openPicker = SettingsPicker.THEME_BACKDROP },
                     )
@@ -2677,7 +2688,7 @@ fun SettingsScreen(
                         MidnightSettingRow(
                             title = stringResource(R.string.settings_main_title_darken_background),
                             description = stringResource(R.string.settings_main_desc_darken_background),
-                            value = appBackdropDim.label,
+                            value = appBackdropDim.displayLabel(res),
                             onClick = { openPicker = SettingsPicker.THEME_BACKDROP_DIM },
                         )
                     }
@@ -2694,7 +2705,7 @@ fun SettingsScreen(
                     MidnightSettingRow(
                         title = "Accent colour".settingTitle(),
                         description = stringResource(R.string.settings_main_desc_accent),
-                        value = themeAccent.label,
+                        value = themeAccent.displayLabel(res),
                         leading = { ThemeSwatch(themeAccent.swatch(wallpaperSeedColor, themeCustomSeed)) },
                         onClick = { openPicker = SettingsPicker.THEME_ACCENT },
                     )
@@ -2718,7 +2729,7 @@ fun SettingsScreen(
                         } else {
                             stringResource(R.string.settings_main_desc_style)
                         },
-                        value = themeStyle.label,
+                        value = themeStyle.displayLabel(res),
                         enabled = themeAccent != ThemeAccent.MONOCHROME,
                         onClick = { openPicker = SettingsPicker.THEME_STYLE },
                     )
@@ -2727,7 +2738,7 @@ fun SettingsScreen(
                     MidnightSettingRow(
                         title = "Contrast".settingTitle(),
                         description = stringResource(R.string.settings_main_desc_contrast),
-                        value = themeContrast.label,
+                        value = themeContrast.displayLabel(res),
                         onClick = { openPicker = SettingsPicker.THEME_CONTRAST },
                     )
                 }
@@ -2787,8 +2798,8 @@ fun SettingsScreen(
                         item(key = "Liquid glass ${section.name}") {
                             val on by SettingsStore.glass.getValue(section).collectAsState()
                             MidnightSettingSwitchRow(
-                                title = section.label,
-                                description = section.description,
+                                title = section.displayLabel(res),
+                                description = section.displayDescription(res),
                                 checked = on,
                                 onCheckedChange = { SettingsStore.setGlass(section, it) },
                             )
@@ -2810,7 +2821,7 @@ fun SettingsScreen(
                         MidnightSettingRow(
                             title = "Interface size".settingTitle(),
                             description = stringResource(R.string.settings_main_desc_ui_scale),
-                            value = uiScale.label,
+                            value = uiScale.displayLabel(res),
                             onClick = { openPicker = SettingsPicker.UI_SCALE },
                         )
                     }
@@ -2831,8 +2842,8 @@ fun SettingsScreen(
                         description = stringResource(R.string.settings_main_desc_layout),
                         value = when (formFactorPreference) {
                             FormFactorPreference.AUTOMATIC ->
-                                "${formFactorPreference.label} · ${device.formFactor.name.lowercase()}"
-                            else -> formFactorPreference.label
+                                "${formFactorPreference.displayLabel(res)} · ${device.formFactor.displayLabel(res)}"
+                            else -> formFactorPreference.displayLabel(res)
                         },
                         onClick = { openPicker = SettingsPicker.FORM_FACTOR },
                     )
@@ -2909,7 +2920,7 @@ fun SettingsScreen(
                         // The player's own clock prints a time of day on every form factor, so both
                         // sides of this row have a clock to answer for.
                         description = stringResource(R.string.settings_main_desc_time_format),
-                        value = clockFormat.settingLabel(systemUses24Hour),
+                        value = clockFormat.settingLabel(res, systemUses24Hour),
                         onClick = { openPicker = SettingsPicker.CLOCK_FORMAT },
                     )
                 }
@@ -2981,7 +2992,7 @@ fun SettingsScreen(
                 item {
                     MidnightSettingRow(
                         title = if (malImportBusy) stringResource(R.string.settings_main_cancel_import) else stringResource(R.string.settings_main_title_import_mal),
-                        description = malImportProgress?.label ?: stringResource(R.string.settings_main_desc_import_mal),
+                        description = malImportProgress?.displayLabel(res) ?: stringResource(R.string.settings_main_desc_import_mal),
                         busy = malImportBusy,
                         showChevron = !malImportBusy,
                         onClick = {
@@ -3053,40 +3064,54 @@ fun SettingsScreen(
                 item(key = "extra-title-languages") { ExtraTitleLanguagesRow() }
                 item(key = "api-key-tmdb") { ApiKeyRow(ApiKeyKind.TMDB) }
                 item(key = "api-key-opensubtitles") { ApiKeyRow(ApiKeyKind.OPEN_SUBTITLES) }
-                item(key = "Check for updates on launch") {
-                    MidnightSettingSwitchRow(
-                        title = "Check for updates on launch".settingTitle(),
-                        description = stringResource(R.string.settings_main_desc_update_on_launch),
-                        checked = updateCheckOnLaunch,
-                        onCheckedChange = SettingsStore::setUpdateCheckOnLaunch,
-                    )
-                }
-                item {
-                    MidnightSettingRow(
-                        title = when (updateState) {
-                            is UpdateManager.State.Checking -> stringResource(R.string.settings_main_update_checking)
-                            is UpdateManager.State.Downloading -> stringResource(R.string.settings_main_update_downloading)
-                            else -> stringResource(R.string.settings_main_update_check)
-                        },
-                        description = when (val state = updateState) {
-                            is UpdateManager.State.UpToDate ->
-                                if (state.latestPublishedVersion == UpdateManager.currentVersion) {
-                                    stringResource(R.string.settings_main_update_latest)
-                                } else {
-                                    stringResource(R.string.settings_main_update_published, state.latestPublishedVersion)
-                                }
-                            // A rebuild of this version never pops up; this is where it is found.
-                            else -> quietUpdate?.let { update ->
-                                stringResource(R.string.settings_main_update_ready, update.build.toString(), update.version)
-                            } ?: stringResource(R.string.settings_main_update_installed, UpdateManager.currentVersion, UpdateManager.currentBuild)
-                        },
-                        value = "v${UpdateManager.currentVersion}",
-                        enabled = updateState !is UpdateManager.State.Checking &&
-                            updateState !is UpdateManager.State.Downloading,
-                        busy = updateState is UpdateManager.State.Checking ||
-                            updateState is UpdateManager.State.Downloading,
-                        onClick = { UpdateManager.check(context, manual = true) },
-                    )
+                // A build with update checks off (every one until Valime signs its releases) would
+                // otherwise offer a switch that changes nothing and a check that always says
+                // "up to date". It points at where new versions actually appear instead.
+                if (BuildConfig.UPDATE_CHECKS_ENABLED) {
+                    item(key = "Check for updates on launch") {
+                        MidnightSettingSwitchRow(
+                            title = "Check for updates on launch".settingTitle(),
+                            description = stringResource(R.string.settings_main_desc_update_on_launch),
+                            checked = updateCheckOnLaunch,
+                            onCheckedChange = SettingsStore::setUpdateCheckOnLaunch,
+                        )
+                    }
+                    item {
+                        MidnightSettingRow(
+                            title = when (updateState) {
+                                is UpdateManager.State.Checking -> stringResource(R.string.settings_main_update_checking)
+                                is UpdateManager.State.Downloading -> stringResource(R.string.settings_main_update_downloading)
+                                else -> stringResource(R.string.settings_main_update_check)
+                            },
+                            description = when (val state = updateState) {
+                                is UpdateManager.State.UpToDate ->
+                                    if (state.latestPublishedVersion == UpdateManager.currentVersion) {
+                                        stringResource(R.string.settings_main_update_latest)
+                                    } else {
+                                        stringResource(R.string.settings_main_update_published, state.latestPublishedVersion)
+                                    }
+                                // A rebuild of this version never pops up; this is where it is found.
+                                else -> quietUpdate?.let { update ->
+                                    stringResource(R.string.settings_main_update_ready, update.build.toString(), update.version)
+                                } ?: stringResource(R.string.settings_main_update_installed, UpdateManager.currentVersion, UpdateManager.currentBuild)
+                            },
+                            value = "v${UpdateManager.currentVersion}",
+                            enabled = updateState !is UpdateManager.State.Checking &&
+                                updateState !is UpdateManager.State.Downloading,
+                            busy = updateState is UpdateManager.State.Checking ||
+                                updateState is UpdateManager.State.Downloading,
+                            onClick = { UpdateManager.check(context, manual = true) },
+                        )
+                    }
+                } else {
+                    item(key = "Releases on GitHub") {
+                        MidnightSettingRow(
+                            title = "Releases on GitHub".settingTitle(),
+                            description = stringResource(R.string.settings_rv_releases_desc),
+                            value = "v${UpdateManager.currentVersion}",
+                            onClick = { openLink(context, VALIME_RELEASES_URL) },
+                        )
+                    }
                 }
                 item(key = "Send diagnostics") {
                     MidnightSettingRow(
@@ -3106,6 +3131,30 @@ fun SettingsScreen(
             }
 
             settingsSection("about", openSectionId) {
+                item(key = "Version") {
+                    MidnightSettingRow(
+                        title = "Version".settingTitle(),
+                        description = stringResource(R.string.settings_rv_about_version_desc),
+                        value = "v${BuildConfig.VERSION_NAME}",
+                        onClick = { openLink(context, VALIME_RELEASES_URL) },
+                    )
+                }
+                item(key = "Source code") {
+                    MidnightSettingRow(
+                        title = "Source code".settingTitle(),
+                        description = VALIME_REPO_URL.removePrefix("https://"),
+                        leading = { AboutBrandGlyph(R.drawable.ic_github) },
+                        onClick = { openLink(context, VALIME_REPO_URL) },
+                    )
+                }
+                item(key = "Report a problem") {
+                    MidnightSettingRow(
+                        title = "Report a problem".settingTitle(),
+                        description = stringResource(R.string.settings_rv_about_issues_desc),
+                        leading = { AboutBrandGlyph(R.drawable.ic_github) },
+                        onClick = { openLink(context, VALIME_ISSUES_URL) },
+                    )
+                }
                 BrandLinks.discordInvite?.let { invite ->
                     item(key = "Discord server") {
                         MidnightSettingRow(
@@ -3418,8 +3467,8 @@ private fun PosterElementsPicker(
         )
         PosterElement.entries.forEach { element ->
             MidnightSelectionRow(
-                title = element.label,
-                subtitle = element.description,
+                title = element.displayLabel(LocalResources.current),
+                subtitle = element.displayDescription(LocalResources.current),
                 selected = element !in hidden,
                 onSelectedChange = { onChange(if (it) hidden - element else hidden + element) },
                 claimInitialFocus = element == PosterElement.entries.first(),
@@ -3469,7 +3518,7 @@ private fun SourceLanguagesPicker(
         SourceFilterLanguage.entries.forEach { language ->
             val picked = language in selected
             MidnightChoiceRow(
-                title = language.label,
+                title = language.displayLabel(LocalResources.current),
                 trailing = language.tag,
                 selected = picked,
                 onSelect = {
@@ -3486,7 +3535,7 @@ private fun SourceLanguagesPicker(
 private fun Set<SourceFilterLanguage>.summary(): String {
     if (isEmpty()) return stringResource(R.string.settings_main_all_languages)
     val ordered = SourceFilterLanguage.entries.filter { it in this }
-    return ordered.first().label + if (ordered.size > 1) " +${ordered.size - 1}" else ""
+    return ordered.first().displayLabel(LocalResources.current) + if (ordered.size > 1) " +${ordered.size - 1}" else ""
 }
 
 /**
@@ -3506,7 +3555,7 @@ private fun posterElementsSummary(hidden: Set<PosterElement>): String {
     return when (hidden.size) {
         0 -> stringResource(R.string.settings_main_all_count, total)
         total -> stringResource(R.string.settings_main_artwork_only)
-        1 -> stringResource(R.string.settings_main_element_off, PosterElement.entries.first { it in hidden }.label)
+        1 -> stringResource(R.string.settings_main_element_off, PosterElement.entries.first { it in hidden }.displayLabel(LocalResources.current))
         else -> stringResource(R.string.settings_main_count_of, total - hidden.size, total)
     }
 }
@@ -3710,16 +3759,16 @@ private val WATCHED_THRESHOLD_PRESETS = listOf(70, 80, 90)
 
 /** The menu language names itself in whichever language is currently on screen. */
 /** "System" alone does not say which clock it landed on, which is the thing being chosen. */
-private fun ClockFormat.settingLabel(systemUses24Hour: Boolean): String = when (this) {
+private fun ClockFormat.settingLabel(res: Resources, systemUses24Hour: Boolean): String = when (this) {
     ClockFormat.SYSTEM -> {
         val resolved = if (uses24Hour(systemUses24Hour)) {
             ClockFormat.TWENTY_FOUR_HOUR
         } else {
             ClockFormat.TWELVE_HOUR
         }
-        "$label · ${resolved.label}"
+        "${displayLabel(res)} · ${resolved.displayLabel(res)}"
     }
-    else -> label
+    else -> displayLabel(res)
 }
 
 private fun MenuLanguage.pickerLabel(res: Resources): String = when (this) {
@@ -3973,8 +4022,14 @@ private fun AboutBrandGlyph(@DrawableRes id: Int) {
     )
 }
 
+/** Where Valime lives; the releases page stands in for an update check while that is off. */
+private const val VALIME_REPO_URL = "https://github.com/PTKDrake/Valime"
+private const val VALIME_RELEASES_URL = "$VALIME_REPO_URL/releases"
+private const val VALIME_ISSUES_URL = "$VALIME_REPO_URL/issues"
+
 /**
- * The sign-off at the foot of About.
+ * The sign-off at the foot of About: what the app is, whose work it stands on, where its data
+ * comes from (TMDB's terms require their sentence in the app, word for word), and who makes it.
  *
  * Not a row: there is nothing to press and nothing to change, so it wears no badge and takes no
  * focus — a remote walking the section should not have to step over a paragraph on its way out.
@@ -3987,13 +4042,29 @@ private fun AboutSignature() {
             .padding(start = 14.dp, end = 14.dp, top = 22.dp, bottom = 8.dp),
     ) {
         Text(
-            text = stringResource(R.string.settings_main_about_signature),
+            text = stringResource(R.string.settings_rv_about_intro),
             style = MaterialTheme.typography.bodyMedium,
             color = Midnight.Text2,
         )
+        Column(
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(top = 16.dp),
+        ) {
+            listOf(
+                R.string.settings_rv_about_based_on,
+                R.string.settings_rv_about_data,
+                R.string.settings_rv_about_tmdb_notice,
+            ).forEach { line ->
+                Text(
+                    text = stringResource(line),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Midnight.Text2,
+                )
+            }
+        }
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(top = 14.dp),
+            modifier = Modifier.padding(top = 16.dp),
         ) {
             Icon(
                 Icons.Outlined.FavoriteBorder,
@@ -4002,7 +4073,7 @@ private fun AboutSignature() {
                 modifier = Modifier.size(16.dp),
             )
             Text(
-                text = stringResource(R.string.settings_main_made_with_love),
+                text = stringResource(R.string.settings_rv_about_signature),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,

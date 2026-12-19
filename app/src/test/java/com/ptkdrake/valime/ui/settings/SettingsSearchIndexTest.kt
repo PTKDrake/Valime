@@ -75,6 +75,20 @@ class SettingsSearchIndexTest {
     }
 
     @Test
+    fun `rows the screen hides are not indexed`() {
+        val off = settingsSearchEntries(isTv = false, updateChecks = false, announcements = false, discord = false)
+        assertTrue(off.none { it.title == "Check for updates on launch" })
+        assertTrue(off.none { it.title == "Announcements" })
+        assertTrue(off.none { it.title == "Discord server" })
+        assertEquals("Releases on GitHub", searchSettings("update", off).first { it.sectionId == "app" }.title)
+
+        val on = settingsSearchEntries(isTv = false, updateChecks = true, announcements = true, discord = true)
+        assertTrue(on.any { it.title == "Check for updates on launch" })
+        assertTrue(on.none { it.title == "Releases on GitHub" })
+        assertTrue(on.any { it.title == "Announcements" })
+    }
+
+    @Test
     fun `the pinned menu is found by what a television viewer calls it`() {
         assertTrue(searchSettings("auto hide menu", entries).any { it.title == "Keep the bars on screen" })
     }

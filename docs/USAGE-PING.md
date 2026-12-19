@@ -6,6 +6,14 @@ versions, places, devices, settings, how much the app is used, and which devices
 person. This file is the contract; the same copy is `docs/USAGE-PING.md` in each app. Change them
 together.
 
+> **Status in Valime: off.** There is no collector yet. `UsagePing.ENDPOINT` is empty, and
+> `send()`/`checkNow()` do nothing while it is (on top of the `USAGE_PING_ENABLED` build flag,
+> also false). The address inherited from Anilili was renamed blindly to
+> `pulse.valime.workers.dev`, a workers.dev subdomain this project does not own, so it was
+> removed rather than kept: whoever registered that name would have received every ping. To turn
+> pings on, deploy a Worker you control, put its `/v1/ping` URL in `ENDPOINT`, and set
+> `USAGE_PING_ENABLED` to true. `<collector>` below stands for that Worker's origin.
+
 **Version 2** (from 2026-10-13) adds `people`, `env`, `settings` and `usage`. The server takes
 both versions: every version 2 field is optional, and one that is missing or malformed is
 dropped rather than refused, so an app can add them one at a time.
@@ -13,7 +21,7 @@ dropped rather than refused, so an app can add them one at a time.
 ## What is sent
 
 ```
-POST https://pulse.valime.workers.dev/v1/ping
+POST https://<collector>/v1/ping
 Content-Type: application/json
 
 {"device":"3f1c…(64 hex)","platform":"android-tv","version":"0.1.90","build":101,"accounts":["anilist"],"first":false,
@@ -166,5 +174,5 @@ its `first`.
 
 ## Reading the counts
 
-The dashboard is `https://pulse.valime.workers.dev/dash` (it asks for the stats key). The
-Worker, its database and the keys live outside the app repositories.
+The dashboard is `https://<collector>/dash` (it asks for the stats key) once a collector is
+deployed. The Worker, its database and the keys live outside the app repositories.

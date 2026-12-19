@@ -24,6 +24,15 @@ class UsagePingTest {
             ?.let { Json.parseToJsonElement(it).jsonObject }
 
     @Test
+    fun nothingIsSentWithoutACollectorOfValimesOwn() {
+        // The inherited address pointed at a workers.dev name this project does not own.
+        assertEquals("", UsagePing.ENDPOINT)
+        assertFalse(UsagePing.hasEndpoint())
+        assertFalse(UsagePing.hasEndpoint("  "))
+        assertTrue(UsagePing.hasEndpoint("https://collector.example/v1/ping"))
+    }
+
+    @Test
     fun theDeviceIdIsTheSaltedHashEveryAppMakes() {
         // Valime's own vector (the Anilili apps salt with "anilili-").
         assertEquals(

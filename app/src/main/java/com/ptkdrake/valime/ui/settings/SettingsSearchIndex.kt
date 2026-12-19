@@ -3,6 +3,8 @@ package com.ptkdrake.valime.ui.settings
 import android.content.res.Resources
 import com.ptkdrake.valime.BuildConfig
 import com.ptkdrake.valime.R
+import com.ptkdrake.valime.data.BrandLinks
+import com.ptkdrake.valime.data.update.NostrUpdateSource
 
 /**
  * One setting as the search field knows it: what it is called, which category holds it, and the
@@ -34,7 +36,15 @@ internal data class SettingsSearchEntry(
  * [isTv] follows the rows: Interface size and Spoken feedback are television-only, because a phone
  * reaches both through Android's own settings, and a television has no bars to keep on screen.
  */
-internal fun settingsSearchEntries(isTv: Boolean): List<SettingsSearchEntry> = buildList {
+internal fun settingsSearchEntries(
+    isTv: Boolean,
+    /** [BuildConfig.UPDATE_CHECKS_ENABLED]: off, the two update rows give way to "Releases on GitHub". */
+    updateChecks: Boolean = BuildConfig.UPDATE_CHECKS_ENABLED,
+    /** Whether the Announcements switch is drawn, which needs a Nostr signing key. */
+    announcements: Boolean = NostrUpdateSource.isConfigured,
+    /** Whether the Discord row is drawn, which needs an invite. */
+    discord: Boolean = BrandLinks.discordInvite != null,
+): List<SettingsSearchEntry> = buildList {
     fun section(id: String, title: String, rows: List<Pair<String, List<String>>>) {
         rows.forEach { (row, keywords) -> add(SettingsSearchEntry(id, title, row, keywords)) }
     }
@@ -138,10 +148,11 @@ internal fun settingsSearchEntries(isTv: Boolean): List<SettingsSearchEntry> = b
     )
     section(
         "notifications", "Notifications",
-        listOf(
+        listOfNotNull(
             "Notification alerts" to listOf("notification", "alert", "release", "airing", "reminder"),
-            "Announcements" to
-                listOf("announcement", "broadcast", "notice", "developer", "outage", "emergency"),
+            ("Announcements" to
+                listOf("announcement", "broadcast", "notice", "developer", "outage", "emergency"))
+                .takeIf { announcements },
         ),
     )
     section(
@@ -256,15 +267,20 @@ internal fun settingsSearchEntries(isTv: Boolean): List<SettingsSearchEntry> = b
     )
     section(
         "app", "App",
-        listOf(
-            "Check for updates on launch" to listOf("update", "version", "upgrade"),
+        listOfNotNull(
+            ("Check for updates on launch" to listOf("update", "version", "upgrade")).takeIf { updateChecks },
+            ("Releases on GitHub" to listOf("update", "version", "upgrade", "release", "github", "download", "apk"))
+                .takeIf { !updateChecks },
             "Send diagnostics" to listOf("diagnostics", "logs", "report", "bug"),
         ),
     )
     section(
         "about", "About",
-        listOf(
-            "Discord server" to listOf("discord", "support", "community", "help"),
+        listOfNotNull(
+            "Version" to listOf("version", "release", "changelog", "what's new", "about"),
+            "Source code" to listOf("github", "source", "code", "open source", "repository", "license"),
+            "Report a problem" to listOf("bug", "issue", "problem", "report", "feedback", "github", "help"),
+            ("Discord server" to listOf("discord", "support", "community", "help")).takeIf { discord },
         ),
     )
 }
@@ -357,6 +373,10 @@ internal val settingsTitleRes: Map<String, Int> = mapOf(
     "Re-download metadata" to R.string.settings_main_title_redownload_metadata,
     "Clear viewing history" to R.string.settings_main_title_clear_history,
     "Check for updates on launch" to R.string.settings_main_title_update_on_launch,
+    "Releases on GitHub" to R.string.settings_rv_releases_title,
+    "Version" to R.string.settings_rv_about_version,
+    "Source code" to R.string.settings_rv_about_source,
+    "Report a problem" to R.string.settings_rv_about_issues,
     "Send diagnostics" to R.string.settings_main_title_send_diagnostics,
     "Discord server" to R.string.settings_main_title_discord_server,
 )
