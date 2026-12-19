@@ -96,10 +96,28 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.em
+import com.ptkdrake.valime.ui.components.appLocale
+import com.ptkdrake.valime.ui.components.formatCount
+import com.ptkdrake.valime.ui.components.formatLocalDate
+import com.ptkdrake.valime.ui.components.formatLocalized
+import com.ptkdrake.valime.ui.components.formatScorePercent
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -119,7 +137,6 @@ import com.ptkdrake.valime.data.library.localWatchedLabel
 import com.ptkdrake.valime.data.library.mediaListStatusLabel
 import com.ptkdrake.valime.data.model.EpisodeItem
 import com.ptkdrake.valime.data.model.EpisodesResult
-import com.ptkdrake.valime.data.model.FuzzyDate
 import com.ptkdrake.valime.data.model.Media
 import com.ptkdrake.valime.data.model.StudioNode
 import com.ptkdrake.valime.data.model.Trailer
@@ -177,7 +194,6 @@ import com.ptkdrake.valime.ui.components.filterEpisodes
 import com.ptkdrake.valime.ui.components.orderEpisodeBlocks
 import com.ptkdrake.valime.ui.components.orderEpisodes
 import com.ptkdrake.valime.ui.components.toggleEpisodeWatched
-import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.android.awaitFrame
 import com.ptkdrake.valime.util.cached
 import dev.chrisbanes.haze.hazeSource
@@ -607,6 +623,24 @@ private fun DetailContent(
         )
     }
 
+    // The tab row pins to the top of the list, which on a phone is the top of the screen — under the
+    // status bar, where its pills sat behind the clock and a tap reached the system instead. As the
+    // row reaches the bar it grows a status-bar-high band of its own background above the pills, so
+    // pinned it sits below the bar and the band fills in behind the clock. Grown gradually (by how
+    // far the row has gone into the bar's height), the pills never jump.
+    val statusBarTopPx = WindowInsets.statusBars.getTop(LocalDensity.current)
+    val tabsIndex = if (resume != null) 3 else 2
+    val tabsTopInsetPx by remember(detailListState, tabsIndex, statusBarTopPx) {
+        derivedStateOf {
+            if (statusBarTopPx <= 0) return@derivedStateOf 0
+            if (detailListState.firstVisibleItemIndex >= tabsIndex) return@derivedStateOf statusBarTopPx
+            val above = detailListState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == tabsIndex - 1 }
+                ?: return@derivedStateOf 0
+            (statusBarTopPx - (above.offset + above.size)).coerceIn(0, statusBarTopPx)
+        }
+    }
+    val tabsTopInset = with(LocalDensity.current) { tabsTopInsetPx.toDp() }
+
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             state = detailListState,
@@ -668,6 +702,7 @@ private fun DetailContent(
                     tabs = visibleTabs,
                     onSelect = { selectedTab = it },
                     downFocus = browserFocus.takeIf { browserVisible },
+                    topInset = tabsTopInset,
                 )
             }
 
@@ -932,8 +967,20 @@ private fun DetailHero(
 ) {
     val device = LocalAppDeviceProfile.current
     val banner = info.bannerImage ?: info.coverImage.best
-    val bannerHeight = topInset + if (device.isExpanded) 230.dp else 190.dp
-    Box(Modifier.fillMaxWidth().height(topInset + if (device.isExpanded) 330.dp else 286.dp)) {
+    // A phone on its side is ~430dp tall: the full-size banner left the Watch button below the
+    // screen. A short screen gets a slimmer banner and cover so the actions are in the first view.
+    val shortScreen = !device.isTv && LocalConfiguration.current.screenHeightDp < 520
+    val bannerHeight = topInset + when {
+        shortScreen -> 120.dp
+        device.isExpanded -> 230.dp
+        else -> 190.dp
+    }
+    val headerHeight = topInset + when {
+        shortScreen -> 196.dp
+        device.isExpanded -> 330.dp
+        else -> 286.dp
+    }
+    Box(Modifier.fillMaxWidth().height(headerHeight)) {
         AsyncImage(
             model = banner,
             contentDescription = null,
@@ -956,7 +1003,13 @@ private fun DetailHero(
         ) {
             Box(
                 modifier = Modifier
-                    .width(if (device.isExpanded) 126.dp else 98.dp)
+                    .width(
+                        when {
+                            shortScreen -> 80.dp
+                            device.isExpanded -> 126.dp
+                            else -> 98.dp
+                        },
+                    )
                     .aspectRatio(2f / 3f)
                     .focusHighlight(RoundedCornerShape(12.dp))
                     .clip(RoundedCornerShape(12.dp))
@@ -1022,20 +1075,52 @@ private fun DetailHero(
                         onClick = { onStudioClick(studio) },
                     )
                 }
-                Text(
-                    text = listOfNotNull(
-                        info.averageScore?.let { stringResource(R.string.browse_detail_score_percent, it) },
-                        info.popularity?.takeIf { it > 0 }?.let { stringResource(R.string.browse_detail_members_count, compactMemberCount(it)) },
-                        if (isMovieFormat(info.format)) {
-                            info.duration?.let { stringResource(R.string.browse_detail_minutes, it) }
-                        } else {
-                            info.episodes?.let { pluralStringResource(R.plurals.browse_episodes_count, it, it) }
-                        },
-                    ).joinToString(" · "),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 4.dp),
+                // The score is drawn the way every poster and the home hero draw it — a star and a
+                // locale-formatted percentage — instead of a word of its own ("Score 80%").
+                val locale = appLocale()
+                val score = info.averageScore?.takeIf { it > 0 }
+                val facts = listOfNotNull(
+                    info.popularity?.takeIf { it > 0 }?.let { stringResource(R.string.browse_detail_members_count, compactMemberCount(it, locale)) },
+                    if (isMovieFormat(info.format)) {
+                        info.duration?.let { stringResource(R.string.browse_detail_minutes, it) }
+                    } else {
+                        info.episodes?.let { pluralStringResource(R.plurals.browse_episodes_count, it, it) }
+                    },
                 )
+                val spoken = listOfNotNull(score?.let { stringResource(R.string.shell_rated_percent, it) }) + facts
+                if (spoken.isNotEmpty()) {
+                    val line = buildAnnotatedString {
+                        score?.let {
+                            appendInlineContent(HEADER_STAR_ID)
+                            append(" ")
+                            append(formatScorePercent(it, locale))
+                        }
+                        facts.forEach { fact ->
+                            if (length > 0) append(" · ")
+                            append(fact)
+                        }
+                    }
+                    Text(
+                        text = line,
+                        inlineContent = mapOf(
+                            HEADER_STAR_ID to InlineTextContent(
+                                Placeholder(1.em, 1.em, PlaceholderVerticalAlign.TextCenter),
+                            ) {
+                                Icon(
+                                    Icons.Default.Star,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            },
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(top = 4.dp)
+                            .semantics { contentDescription = spoken.joinToString(", ") },
+                    )
+                }
             }
         }
     }
@@ -1096,6 +1181,8 @@ private fun StudioBadge(name: String, enabled: Boolean, onClick: () -> Unit) {
 
 private val StudioBadgeShape = RoundedCornerShape(50)
 
+private const val HEADER_STAR_ID = "score-star"
+
 @Composable
 private fun DetailActions(
     saved: Boolean,
@@ -1132,57 +1219,19 @@ private fun DetailActions(
             saveEntry = saveEntry,
         )
     }
-    Row(
+    // Two rows: Watch alone across the width, then the list and watched controls under it. As one
+    // row of three the list button's label was cut to "Thêm vào" and the eye had no label at all.
+    Column(
         modifier = Modifier.fillMaxWidth().padding(start = pad, end = pad, bottom = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        val controlFocus4 = rememberFocusFill()
-        OutlinedButton(
-            colors = controlFocus4.buttonColors(ButtonDefaults.outlinedButtonColors()),
-            onClick = { listMenuVisible = true },
-            modifier = Modifier
-                .weight(1f)
-                .then(
-                    if (!canWatch) Modifier.focusRequester(primaryActionFocusRequester)
-                    else Modifier,
-                )
-                .onFocusChanged { state ->
-                    if (state.isFocused || state.hasFocus) onPrimaryFocusAcquired()
-                }
-                .focusProperties { up = backFocusRequester }
-                .focusFill(controlFocus4, RoundedCornerShape(24.dp)),
-        ) {
-            Icon(
-                imageVector = if (saved || listStatusLabel != null) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-            )
-            Text(
-                listStatusLabel ?: if (saved) stringResource(R.string.browse_detail_in_library) else stringResource(R.string.browse_detail_add_to_list),
-                Modifier.padding(start = 6.dp),
-                maxLines = 1,
-            )
-            // The chevron is the only thing distinguishing this from the toggle it replaced, and a
-            // viewer who presses expecting a save still gets one, from the menu's own footer.
-            Icon(
-                imageVector = Icons.Filled.ExpandMore,
-                contentDescription = null,
-                modifier = Modifier.padding(start = 2.dp).size(18.dp),
-            )
-        }
-        WatchedToggleButton(
-            anilistId = anilistId,
-            totalEpisodes = totalEpisodes,
-            markEntry = saveEntry,
-            modifier = Modifier,
-        )
         val controlFocus6 = rememberFocusFill()
         Button(
             colors = controlFocus6.buttonColors(ButtonDefaults.buttonColors()),
             onClick = onWatch,
             enabled = canWatch,
             modifier = Modifier
-                .weight(1f)
+                .fillMaxWidth()
                 .then(
                     if (canWatch) Modifier.focusRequester(primaryActionFocusRequester)
                     else Modifier,
@@ -1212,6 +1261,60 @@ private fun DetailActions(
                 },
                 modifier = Modifier.padding(start = 5.dp),
                 maxLines = 1,
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val controlFocus4 = rememberFocusFill()
+            OutlinedButton(
+                colors = controlFocus4.buttonColors(ButtonDefaults.outlinedButtonColors()),
+                onClick = { listMenuVisible = true },
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .then(
+                        if (!canWatch) {
+                            Modifier
+                                .focusRequester(primaryActionFocusRequester)
+                                .focusProperties { up = backFocusRequester }
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .onFocusChanged { state ->
+                        if (state.isFocused || state.hasFocus) onPrimaryFocusAcquired()
+                    }
+                    .focusFill(controlFocus4, RoundedCornerShape(24.dp)),
+            ) {
+                Icon(
+                    imageVector = if (saved || listStatusLabel != null) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                // The whole label, a step smaller on a narrow phone rather than cut to "Thêm vào".
+                ShrinkingTitle(
+                    text = listStatusLabel ?: if (saved) stringResource(R.string.browse_detail_in_library) else stringResource(R.string.browse_detail_add_to_list),
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    minFontSize = 11.sp,
+                    modifier = Modifier.padding(start = 6.dp).weight(1f, fill = false),
+                )
+                // The chevron is the only thing distinguishing this from the toggle it replaced, and a
+                // viewer who presses expecting a save still gets one, from the menu's own footer.
+                Icon(
+                    imageVector = Icons.Filled.ExpandMore,
+                    contentDescription = null,
+                    modifier = Modifier.padding(start = 2.dp).size(18.dp),
+                )
+            }
+            WatchedToggleButton(
+                anilistId = anilistId,
+                totalEpisodes = totalEpisodes,
+                markEntry = saveEntry,
+                labeled = true,
             )
         }
     }
@@ -1255,11 +1358,13 @@ private fun DetailTabs(
     onSelect: (DetailTab) -> Unit,
     // The episode browser below is invisible to 2D focus search, so the way down is named.
     downFocus: FocusRequester? = null,
+    // The status-bar band above the pills while the row is pinned; see where it is computed.
+    topInset: Dp = 0.dp,
 ) {
     // Centred while the pills fit, so three short tabs do not hug the left edge of a wide row; the
     // box keeps the sticky header's canvas full width behind them. Too many to fit, they scroll.
     Box(
-        modifier = Modifier.fillMaxWidth().appCanvas(),
+        modifier = Modifier.fillMaxWidth().appCanvas().padding(top = topInset),
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -1301,31 +1406,49 @@ private fun QuickFacts(info: Media) {
         info.seasonYear?.toString()?.let { it to res.getString(R.string.browse_detail_fact_year) },
         info.duration?.let { res.getString(R.string.browse_detail_minutes, it) to res.getString(R.string.browse_detail_fact_duration) },
     )
-    // Centred like the tabs above while the cards fit; a fourth (Duration) on a narrow phone scrolls.
-    LazyRow(
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = LocalAppDeviceProfile.current.pagePadding, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-    ) {
-        items(facts) { (value, label) ->
-            // At least 112dp, wider when the value needs it: at a fixed width "Not yet released"
-            // wrapped, lost its second line to maxLines, and left "Not yet" at the card's left edge.
-            Column(
-                modifier = Modifier
-                    .widthIn(min = 112.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
-                    .padding(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false)
-                Text(
-                    label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 3.dp),
-                )
+    if (facts.isEmpty()) return
+    // The cards share the row's width equally instead of scrolling: as a scrolling row the fourth
+    // (Duration) sat half off a phone's edge ("24 Thờ…") and read as clipped rather than scrollable.
+    // A long value ("Not yet released", "Đang phát sóng") wraps to a second line and the row's
+    // intrinsic height keeps every card the same height. Capped and centred on a wide screen.
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Row(
+            modifier = Modifier
+                .widthIn(max = 560.dp)
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+                .padding(horizontal = LocalAppDeviceProfile.current.pagePadding, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            facts.forEach { (value, label) ->
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 6.dp, vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        value,
+                        style = MaterialTheme.typography.titleSmall,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 3.dp),
+                    )
+                }
             }
         }
     }
@@ -1487,13 +1610,16 @@ private fun TrailerCard(trailer: Trailer) {
 @Composable
 private fun MetadataCard(info: Media) {
     val res = LocalResources.current
+    // Dates and counts in the app's language: a US "9/27/2026" and "92,964" beside an unseparated
+    // "2394" read as three different conventions on one card.
+    val locale = appLocale()
     val rows = listOfNotNull(
-        info.startDate.display()?.let { res.getString(R.string.browse_detail_start_date) to it },
-        info.endDate.display()?.let { res.getString(R.string.browse_detail_end_date) to it },
+        info.startDate.formatLocalized(locale)?.let { res.getString(R.string.browse_detail_start_date) to it },
+        info.endDate.formatLocalized(locale)?.let { res.getString(R.string.browse_detail_end_date) to it },
         info.season?.prettyText(res)?.let { res.getString(R.string.browse_detail_season) to it },
         // A head count, not a rank: the old "#123456" read as the title's position on a chart.
-        info.popularity?.let { res.getString(R.string.browse_detail_members) to String.format(java.util.Locale.US, "%,d", it) },
-        info.favourites?.let { res.getString(R.string.browse_detail_favorites) to it.toString() },
+        info.popularity?.let { res.getString(R.string.browse_detail_members) to formatCount(it, locale) },
+        info.favourites?.let { res.getString(R.string.browse_detail_favorites) to formatCount(it, locale) },
     )
     if (rows.isEmpty()) return
     Column(
@@ -1795,10 +1921,8 @@ private fun DetailEpisodeRow(
 @Composable
 private fun unairedEpisodeLabel(airDate: String?): String {
     val day = episodeAirDate(airDate) ?: return stringResource(R.string.browse_detail_not_released_yet)
-    return stringResource(R.string.browse_detail_airs_date, day.format(UNAIRED_DATE_FORMAT))
+    return stringResource(R.string.browse_detail_airs_date, formatLocalDate(day, appLocale()))
 }
-
-private val UNAIRED_DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy")
 
 /**
  * How much of an episode row's title is inset to clear the watched eye in its top corner.
@@ -2190,12 +2314,6 @@ internal fun String.prettyText(res: Resources): String {
 
 /** AniList format values that are initialisms rather than words. */
 private val MEDIA_ACRONYMS = setOf("TV", "ONA", "OVA")
-
-private fun FuzzyDate?.display(): String? {
-    this ?: return null
-    val values = listOfNotNull(month?.toString(), day?.toString(), year?.toString())
-    return values.takeIf { it.isNotEmpty() }?.joinToString("/")
-}
 
 /** How long the download dialog waits on a settled choice before resolving a server to check it. */
 

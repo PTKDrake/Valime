@@ -41,7 +41,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import android.content.res.Configuration
 import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -142,6 +144,15 @@ internal fun PlayerGestureControls(
      */
     slideToSeek: Boolean = true,
 ) {
+    // Upright, the player is a strip over a scrolling page, and a thumb heading for the episode list
+    // kept catching the volume or the seek. The swipes wait for landscape unless asked for here too;
+    // taps, double taps and hold-to-speed are not swipes and stay.
+    val swipesInPortrait by SettingsStore.playerGesturesInPortrait.collectAsState()
+    val upright = LocalConfiguration.current.orientation == Configuration.ORIENTATION_PORTRAIT
+    @Suppress("NAME_SHADOWING")
+    val dragGestures = dragGestures && (!upright || swipesInPortrait)
+    @Suppress("NAME_SHADOWING")
+    val slideToSeek = slideToSeek && (!upright || swipesInPortrait)
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val audioManager = remember(context) {
@@ -365,7 +376,7 @@ internal fun PlayerGestureControls(
                 GestureIndicatorSide.Left -> Alignment.CenterStart
                 GestureIndicatorSide.Right -> Alignment.CenterEnd
             }
-            GestureLevelIndicator(it, Modifier.align(side).padding(horizontal = 28.dp))
+            GestureLevelIndicator(it, Modifier.align(side).padding(horizontal = 32.dp))
         }
         seekGesture?.let { SeekGestureIndicator(it, Modifier.align(Alignment.Center)) }
         doubleTapSeek?.let { seek ->
@@ -381,7 +392,7 @@ internal fun PlayerGestureControls(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = 24.dp)
-                    .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(18.dp))
+                    .background(GestureHudFill, RoundedCornerShape(18.dp))
                     .padding(horizontal = 14.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -499,19 +510,24 @@ internal fun playerSlideSeekTarget(
 internal fun PlaybackGestureIndicator(isPlaying: Boolean, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .size(76.dp)
-            .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(38.dp)),
+            .size(56.dp)
+            .background(GestureHudFill, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = if (isPlaying) Icons.Default.PlayArrow else Icons.Default.Pause,
             contentDescription = if (isPlaying) stringResource(R.string.watch_b_playing) else stringResource(R.string.watch_b_paused),
             tint = Color.White,
-            modifier = Modifier.size(38.dp),
+            modifier = Modifier.size(28.dp),
         )
     }
 }
 
+/**
+ * The level a brightness or volume swipe is setting: a slim pill — icon, hairline bar, number — in
+ * the same dress as the hold-to-speed chip, small enough to sit at the edge of the picture without
+ * becoming the picture.
+ */
 @Composable
 private fun GestureLevelIndicator(level: GestureLevel, modifier: Modifier = Modifier) {
     // A fixed width, and digits that are all one width. The card used to wrap its percentage, so
@@ -521,8 +537,8 @@ private fun GestureLevelIndicator(level: GestureLevel, modifier: Modifier = Modi
     Column(
         modifier
             .width(GestureLevelIndicatorWidth)
-            .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
-            .padding(vertical = 16.dp),
+            .background(GestureHudFill, RoundedCornerShape(GestureLevelIndicatorWidth / 2))
+            .padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val icon = when (level) {
@@ -531,65 +547,67 @@ private fun GestureLevelIndicator(level: GestureLevel, modifier: Modifier = Modi
                 if (level.fraction <= 0.001f) Icons.AutoMirrored.Filled.VolumeOff
                 else Icons.AutoMirrored.Filled.VolumeUp
         }
-        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
-        Spacer(Modifier.height(12.dp))
+        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.height(10.dp))
         Box(
             Modifier
-                .width(6.dp)
-                .height(120.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(Color.White.copy(alpha = 0.25f)),
+                .width(3.dp)
+                .height(84.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.22f)),
             contentAlignment = Alignment.BottomCenter,
         ) {
             Box(
                 Modifier
                     .fillMaxWidth()
                     .fillMaxHeight(level.fraction)
-                    .clip(RoundedCornerShape(3.dp))
+                    .clip(CircleShape)
                     .background(Color.White),
             )
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             "${(level.fraction * 100).roundToInt()}%",
-            color = Color.White,
-            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+            color = Color.White.copy(alpha = 0.9f),
+            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
             maxLines = 1,
         )
     }
 }
 
-/** Wide enough for "100%" with the old 18 dp margins either side. */
-private val GestureLevelIndicatorWidth = 72.dp
+/** Wide enough for "100%" in the small label, and narrow enough to read as a pill. */
+private val GestureLevelIndicatorWidth = 40.dp
 
+/** The fill every swipe and tap readout shares with the hold-to-speed chip. */
+private val GestureHudFill = Color.Black.copy(alpha = 0.55f)
+
+/** Where a drag or double tap is taking the episode: one quiet line, the change first. */
 @Composable
 private fun SeekGestureIndicator(seek: SeekGesture, modifier: Modifier = Modifier) {
     val forward = seek.deltaMs >= 0L
-    Column(
+    Row(
         modifier = modifier
-            .background(Color.Black.copy(alpha = 0.68f), RoundedCornerShape(14.dp))
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .background(GestureHudFill, RoundedCornerShape(18.dp))
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                if (forward) Icons.Default.FastForward else Icons.Default.FastRewind,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(26.dp),
-            )
-            Text(
-                text = (if (forward) "+" else "−") + formatPlayerTime(abs(seek.deltaMs)),
-                color = Color.White,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(start = 6.dp),
-            )
-        }
+        Icon(
+            if (forward) Icons.Default.FastForward else Icons.Default.FastRewind,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(
+            text = (if (forward) "+" else "−") + formatPlayerTime(abs(seek.deltaMs)),
+            color = Color.White,
+            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+            modifier = Modifier.padding(start = 5.dp),
+        )
         Text(
             text = "${formatPlayerTime(seek.targetMs)} / ${formatPlayerTime(seek.durationMs)}",
-            color = Color.White.copy(alpha = 0.85f),
-            style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(top = 4.dp),
+            color = Color.White.copy(alpha = 0.65f),
+            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+            modifier = Modifier.padding(start = 8.dp),
         )
     }
 }

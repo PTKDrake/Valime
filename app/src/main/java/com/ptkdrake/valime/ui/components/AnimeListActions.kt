@@ -129,6 +129,8 @@ fun AnimeListActionsDialog(
     saveEntry: WatchlistEntry? = null,
     completedMarksWatched: Boolean = false,
     totalEpisodes: Int? = null,
+    /** The name to save under when this dialog creates a list row; [title] may be a translation shown on screen. */
+    storedTitle: String = title,
 ) {
     val service = AccountService.active
     val remoteStatuses by LibraryStore.remoteStatuses.collectAsState()
@@ -149,7 +151,7 @@ fun AnimeListActionsDialog(
     var namingList by remember(anilistId) { mutableStateOf(false) }
     // What a list holds for this title. The detail page's save entry is the richest; a card that
     // passes none still knows the title and the cover, which is all a list needs to draw it.
-    val listEntry = saveEntry ?: savedEntry ?: WatchlistEntry(anilistId = anilistId, title = title, cover = cover)
+    val listEntry = saveEntry ?: savedEntry ?: WatchlistEntry(anilistId = anilistId, title = storedTitle, cover = cover)
     val toggleList: (CustomList) -> Unit = { list ->
         CustomListStore.setMember(list.name, listEntry, !list.holds(anilistId))
     }

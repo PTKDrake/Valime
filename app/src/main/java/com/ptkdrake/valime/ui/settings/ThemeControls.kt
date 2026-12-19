@@ -126,7 +126,8 @@ private fun ThemePresetCard(
     val accent = colors?.scheme?.primary ?: preset.accent.seed?.let { Color(it) } ?: Color.White
     val raised = colors?.scheme?.surfaceContainerHigh ?: Color(0xFF1A1A1A)
     val ring = LocalAppColors.current.scheme.primary
-    val themeDescription = stringResource(R.string.settings_misc_theme_description, preset.label)
+    val presetLabel = preset.displayLabel(androidx.compose.ui.platform.LocalResources.current)
+    val themeDescription = stringResource(R.string.settings_misc_theme_description, presetLabel)
     Column(
         modifier = Modifier
             .width(112.dp)
@@ -171,7 +172,7 @@ private fun ThemePresetCard(
             }
         }
         Text(
-            text = preset.label,
+            text = presetLabel,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = if (selected) FontWeight.W700 else FontWeight.W500,
             color = if (selected) Midnight.Text else Midnight.Text2,

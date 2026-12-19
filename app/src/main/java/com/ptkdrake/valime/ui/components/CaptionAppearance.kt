@@ -34,6 +34,8 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
+import com.ptkdrake.valime.ui.settings.displayLabel
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -96,7 +98,7 @@ fun CaptionAppearanceEditor(
             label = stringResource(R.string.settings_misc_caption_position),
             options = CaptionPosition.entries,
             selected = style.position,
-            labelOf = CaptionPosition::label,
+            labelOf = { it.displayLabel(res) },
             onSelect = SettingsStore::setCaptionPosition,
             // One control takes the D-pad cursor when the editor opens; the rest must not fight
             // it for the same frame.
@@ -193,14 +195,14 @@ fun CaptionAppearanceEditor(
             label = stringResource(R.string.settings_misc_caption_text_color),
             options = CaptionTextColor.entries,
             selected = style.textColor,
-            labelOf = CaptionTextColor::label,
+            labelOf = { it.displayLabel(res) },
             onSelect = SettingsStore::setCaptionTextColor,
         )
         CaptionChoiceRow(
             label = stringResource(R.string.settings_misc_caption_font),
             options = CaptionFont.entries,
             selected = style.font,
-            labelOf = CaptionFont::label,
+            labelOf = { it.displayLabel(res) },
             onSelect = SettingsStore::setCaptionFont,
         )
         CaptionChoiceRow(
@@ -220,7 +222,7 @@ fun CaptionAppearanceEditor(
             label = stringResource(R.string.settings_misc_caption_edge_style),
             options = CaptionEdgeStyle.entries,
             selected = style.edgeStyle,
-            labelOf = CaptionEdgeStyle::label,
+            labelOf = { it.displayLabel(res) },
             onSelect = SettingsStore::setCaptionEdgeStyle,
         )
         CaptionChoiceRow(
@@ -234,7 +236,7 @@ fun CaptionAppearanceEditor(
             label = stringResource(R.string.settings_misc_caption_background_color),
             options = CaptionBackgroundColor.entries,
             selected = style.backgroundColor,
-            labelOf = CaptionBackgroundColor::label,
+            labelOf = { it.displayLabel(res) },
             onSelect = SettingsStore::setCaptionBackgroundColor,
         )
         if (footnote != null) {
@@ -301,8 +303,13 @@ private fun CaptionPlacementPad(style: CaptionStyle, modifier: Modifier = Modifi
     // instead of jumping a full one per pointer event.
     var acrossDrag by remember { mutableFloatStateOf(0f) }
     var marginDrag by remember { mutableFloatStateOf(0f) }
+    // The pad is pinned above the options, so on a phone held sideways (about 360dp tall) a full
+    // 340dp-wide pad took the whole sheet and left the options and the footer off the bottom.
+    // A quarter of the window's height keeps it a preview and leaves the rest to the controls.
+    val windowHeight = LocalConfiguration.current.screenHeightDp.dp
+    val padMaxWidth = minOf(PAD_MAX_WIDTH, windowHeight * 0.25f * 16f / 9f)
     val picture = Modifier
-        .widthIn(max = PAD_MAX_WIDTH)
+        .widthIn(max = padMaxWidth)
         .fillMaxWidth()
         .aspectRatio(16f / 9f)
         .clip(RoundedCornerShape(8.dp))

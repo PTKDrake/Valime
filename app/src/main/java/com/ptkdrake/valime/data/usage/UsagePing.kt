@@ -67,7 +67,13 @@ import okhttp3.RequestBody.Companion.toRequestBody
  * it skip a day, miss `first` and report another phone's minutes.
  */
 object UsagePing {
-    private const val ENDPOINT = "https://pulse.valime.workers.dev/v1/ping"
+    /**
+     * Where pings go, or empty for nowhere. Empty until Valime runs a collector of its own: the
+     * `pulse.valime.workers.dev` address this once held was a rename of Anilili's endpoint on a
+     * workers.dev subdomain the project does not own, so whoever claimed it would have received
+     * every install's device ID, accounts and usage. [send] does nothing while this is empty.
+     */
+    internal const val ENDPOINT = ""
     private const val PREFS = "valime_usage"
     private const val KEY_DAY = "usage_ping_day"
     private const val KEY_FALLBACK_ID = "usage_device_fallback"
@@ -161,7 +167,7 @@ object UsagePing {
 
     /** One attempt as soon as the network allows. Cheap: an accepted ping today ends it at once. */
     fun checkNow(context: Context) {
-        if (!counted) return
+        if (!counted || !hasEndpoint()) return
         WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
             WORK_NAME,
             ExistingWorkPolicy.KEEP,
@@ -173,7 +179,7 @@ object UsagePing {
 
     /** Returns false only when the send failed, for a retry on the next foreground. */
     internal suspend fun send(context: Context): Boolean {
-        if (!counted) return true
+        if (!counted || !hasEndpoint()) return true
         // The settings are read from disk asynchronously; before that they show their defaults.
         withTimeoutOrNull(10_000) { SettingsStore.awaitLoaded() } ?: return false
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -228,6 +234,9 @@ object UsagePing {
         }
         return accepted
     }
+
+    /** False while there is no collector to send to (see [ENDPOINT]). */
+    internal fun hasEndpoint(endpoint: String = ENDPOINT): Boolean = endpoint.isNotBlank()
 
     internal data class Usage(val minutes: Int, val watched: Int, val sessions: Int)
 

@@ -6,6 +6,7 @@ package com.ptkdrake.valime.ui.watch
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.platform.LocalResources
+import com.ptkdrake.valime.ui.components.formatScorePercent
 import com.ptkdrake.valime.R
 import android.content.res.Resources
 import com.ptkdrake.valime.data.model.hasUsableWindow
@@ -143,6 +144,11 @@ import com.ptkdrake.valime.data.library.LibraryStore
 import com.ptkdrake.valime.data.library.WatchlistEntry
 import com.ptkdrake.valime.data.model.Category
 import com.ptkdrake.valime.data.model.EpisodeItem
+import com.ptkdrake.valime.data.model.episodeAirDate
+import androidx.core.os.ConfigurationCompat
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 import com.ptkdrake.valime.data.model.SourceVariant
 import com.ptkdrake.valime.data.model.StreamItem
 import com.ptkdrake.valime.data.model.playsInWebView
@@ -289,6 +295,28 @@ fun WatchScreen(
     // the screen they actually wanted. Everything it offered lives in the player's own panels.
     var fullscreen by remember(animeId, device.isTv) { mutableStateOf(device.isTv || startFullscreen) }
     val currentFullscreen by rememberUpdatedState(fullscreen)
+    // Turning a phone on its side while watching is asking for the big picture: the inline player
+    // left two thirds of a 430dp-tall window for a 16:9 box with the title and synopsis crammed
+    // under it. Only the turn itself does this — leaving fullscreen while still holding the phone
+    // sideways stays out of it, and a tablet keeps its roomy inline layout.
+    val configuration = LocalConfiguration.current
+    val phoneLandscape = !device.isTv &&
+        configuration.smallestScreenWidthDp < 600 &&
+        configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    var wasPhoneLandscape by remember { mutableStateOf<Boolean?>(null) }
+    // Fullscreen the turn asked for follows the phone back: the window is left free to rotate, and
+    // turning upright again returns to the page, as the fullscreen button's locked landscape does not.
+    var fullscreenFromTurn by remember(animeId) { mutableStateOf(false) }
+    LaunchedEffect(phoneLandscape) {
+        if (phoneLandscape && wasPhoneLandscape != true && !fullscreen && !openEpisodesInExternalPlayer) {
+            fullscreenFromTurn = true
+            fullscreen = true
+        } else if (!phoneLandscape && wasPhoneLandscape == true && fullscreen && fullscreenFromTurn) {
+            fullscreen = false
+        }
+        wasPhoneLandscape = phoneLandscape
+    }
+    LaunchedEffect(fullscreen) { if (!fullscreen) fullscreenFromTurn = false }
     val currentOnOpenNextSeason by rememberUpdatedState(onOpenNextSeason)
     LaunchedEffect(vm) {
         vm.nextSeasonRequests.collect { request ->
@@ -363,9 +391,11 @@ fun WatchScreen(
     }
 
     // Drive orientation from the fullscreen flag; restore it (and the bars) on leave.
-    DisposableEffect(fullscreen, device.isTv) {
+    DisposableEffect(fullscreen, fullscreenFromTurn, device.isTv) {
         if (activity != null && !device.isTv) {
-            activity.requestedOrientation = if (fullscreen) {
+            activity.requestedOrientation = if (fullscreen && fullscreenFromTurn) {
+                ActivityInfo.SCREEN_ORIENTATION_USER
+            } else if (fullscreen) {
                 ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             } else {
                 ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
@@ -554,7 +584,7 @@ fun WatchScreen(
                         LibraryStore.toggleWatchlist(
                             WatchlistEntry(
                                 anilistId = s.data.anilistId,
-                                title = s.data.seriesTitle,
+                                title = s.data.storedTitle,
                                 cover = s.data.artworkUrl,
                                 format = s.data.seriesFormat,
                                 averageScore = s.data.averageScore,
@@ -594,7 +624,8 @@ fun WatchScreen(
                         BulkEpisodeDownloads.start(
                             context = context,
                             anilistId = s.data.anilistId,
-                            seriesTitle = s.data.seriesTitle,
+                            // Saved with the download, so the stored name, not the translation on screen.
+                            seriesTitle = s.data.storedTitle,
                             artworkUrl = s.data.artworkUrl,
                             category = s.data.category,
                             preferredProvider = s.data.provider,
@@ -941,7 +972,7 @@ private fun WatchContent(
             }
             val metadata = EpisodeDownloadMetadata(
                 anilistId = data.anilistId,
-                seriesTitle = data.seriesTitle,
+                seriesTitle = data.storedTitle,
                 episodeNumber = data.current.displayNumber,
                 episodeTitle = data.current.title,
                 filler = data.current.filler,
@@ -1784,14 +1815,17 @@ private fun WatchEpisodeSummary(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+        val episodeLine = if (isMovie) null else stringResource(R.string.watch_a_episode_n, data.current.displayNumber)
+        val scoreShown = data.averageScore?.let { "★ " + formatScorePercent(it, LocalResources.current) }
+        // Read aloud as words: the star alone is announced as "black star".
+        val scoreSpoken = data.averageScore?.let { stringResource(R.string.watch_a_score, it) }
         Text(
-            text = buildList {
-                data.averageScore?.let { add(stringResource(R.string.watch_a_score, it)) }
-                if (!isMovie) add(stringResource(R.string.watch_a_episode_n, data.current.displayNumber))
-            }.joinToString(" · "),
+            text = listOfNotNull(scoreShown, episodeLine).joinToString(" · "),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 3.dp),
+            modifier = Modifier
+                .padding(top = 3.dp)
+                .semantics { contentDescription = listOfNotNull(scoreSpoken, episodeLine).joinToString(", ") },
         )
 
         if (description.isNotBlank()) {
@@ -2561,12 +2595,12 @@ private fun MobileEpisodeRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            // Only worth a second line when it says something the first one didn't: providers
-            // without real episode titles already have the number above.
-            val subtitle = when {
-                selected -> stringResource(R.string.watch_a_now_playing)
-                title != null -> stringResource(R.string.watch_a_episode_n, episode.displayNumber)
-                else -> null
+            // Only worth a second line when it says something the first one didn't: the number is
+            // already on the thumbnail's badge, so it is the air date and runtime where known.
+            val subtitle = if (selected) {
+                stringResource(R.string.watch_a_now_playing)
+            } else {
+                episodeFactsLine(episode)
             }
             subtitle?.let {
                 Text(
@@ -2579,6 +2613,17 @@ private fun MobileEpisodeRow(
             }
         }
     }
+}
+
+/** "12 Mar 2024 · 24 min" for an episode row, or null when neither is known. */
+@Composable
+private fun episodeFactsLine(episode: EpisodeItem): String? {
+    val locale = ConfigurationCompat.getLocales(LocalResources.current.configuration)[0] ?: Locale.getDefault()
+    val aired = remember(episode.airDate, locale) {
+        episodeAirDate(episode.airDate)?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
+    }
+    val runtime = episode.runtime?.takeIf { it > 0 }?.let { stringResource(R.string.browse_detail_minutes, it) }
+    return listOfNotNull(aired, runtime).joinToString("  ·  ").ifEmpty { null }
 }
 
 /** Compact server and audio selectors. Choosing a server also makes it the global preference. */

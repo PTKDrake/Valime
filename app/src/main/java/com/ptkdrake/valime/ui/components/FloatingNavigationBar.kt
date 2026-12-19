@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ptkdrake.valime.ui.theme.LocalMidnightAccent
 import com.ptkdrake.valime.ui.theme.Midnight
 
@@ -70,8 +71,6 @@ data class FloatingNavItem(
 val FloatingNavBarExpandedHeight = 56.dp
 val FloatingNavBarMargin = 12.dp
 
-/** An idle icon's slot: the 48dp touch minimum, so the rest is free for the open pill's label. */
-private val ItemSize = 48.dp
 private val IconSize = 22.dp
 private val BarPadding = 6.dp
 private val BarShape = RoundedCornerShape(20.dp)
@@ -126,9 +125,9 @@ private fun barRim(): Brush {
 }
 
 /**
- * A quiet, softly shaded glass surface. The current destination opens into a filled pill carrying
- * its name, so the page is named without a second row of text under every icon; the pill springs
- * open and its neighbours slide aside, which is what makes a tab change read as movement.
+ * A quiet, softly shaded glass surface with one fixed, equal slot per destination. The current one
+ * lights a pill behind its icon and names itself underneath, inside its own slot; nothing else
+ * moves, so every icon keeps its place whichever page is open.
  *
  * One fixed height. The bar used to trim to a compact height on a downward scroll and grow back
  * on an upward one, a leftover of the Nuvio-style labelled bar; on this pill design the 4 dp step
@@ -156,14 +155,12 @@ fun FloatingNavigationBar(
         // than the painted glass, so older phones keep that.
         val blurred = backdrop != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
         val inner = maxWidth - BarPadding * 2
-        // Idle icons keep a thumb-sized target; whatever they leave is the ceiling on the pill, so
-        // a long label ("Calendario") ellipsizes on a narrow phone instead of pushing icons off.
-        val itemWidth = if (items.isEmpty()) ItemSize
-        else minOf(ItemSize, inner / (items.size + 1))
-        val pillMax = inner - itemWidth * (items.size - 1).coerceAtLeast(0)
+        // Every destination owns an equal slot, whichever is current, so an icon sits at the same
+        // x on every tab. The pill used to open around the current one and push its neighbours
+        // aside — Search moved by ~30dp between Home and Settings — so the thumb could not learn
+        // where anything was.
+        val slotWidth = if (items.isEmpty()) inner else inner / items.size
         Row(
-            // Full width, so the bar's edges stay put while the pill changes length per label;
-            // the spare room is shared between the icons instead.
             modifier = Modifier
                 .fillMaxWidth()
                 .height(FloatingNavBarExpandedHeight)
@@ -182,16 +179,17 @@ fun FloatingNavigationBar(
                 .border(1.dp, barRim(), BarShape)
                 .padding(horizontal = BarPadding)
                 .selectableGroup(),
-            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             items.forEach { item ->
                 FloatingNavIcon(
                     item = item,
                     selected = item.route == selectedRoute,
-                    width = itemWidth,
-                    maxWidth = pillMax,
+                    // A long name ("Danh sách của tôi") may spill into the empty label space of
+                    // the slots beside it; it never moves an icon.
+                    labelMaxWidth = slotWidth * 1.8f,
                     onClick = { onSelect(item.route) },
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
@@ -238,32 +236,31 @@ fun FloatingNavDisc(
 val FloatingNavDiscSize = 52.dp
 
 /**
- * One tab. Everything about the pill — its width, its fill, the glyph giving way to the name
- * — hangs off a single [progress] value read only in the layout and draw phases. Composition
- * never reruns during the animation, and nothing snaps: the earlier version let two size
- * animations fight over one box and toggled its padding in a single frame, which read as a stutter.
+ * One tab in its fixed slot: the icon over a pill that fills in when the tab is current, and the
+ * name beneath it. Both hang off one [progress] value read only in layout and draw, so the
+ * animation never recomposes. The icon sits at the same height in every slot whether or not its
+ * name is showing; an idle tab leaves the name's line empty rather than recentring its icon.
  */
 @Composable
 private fun FloatingNavIcon(
     item: FloatingNavItem,
     selected: Boolean,
-    width: Dp,
-    maxWidth: Dp,
+    labelMaxWidth: Dp,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val accent = LocalMidnightAccent.current
     val idleTint = Midnight.Text2
-    val onAccent = Midnight.OnAccent
+    val activeTint = Midnight.OnAccent
+    val labelColor = Midnight.Text
     val progress = remember { Animatable(if (selected) 1f else 0f) }
     LaunchedEffect(selected) { progress.animateTo(if (selected) 1f else 0f, PillSpring) }
     val p = { progress.value.coerceIn(0f, 1f) }
-    val density = LocalDensity.current
-    val padPx = with(density) { PillPadding.roundToPx() }
     Layout(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxHeight()
-            // The whole bar height stays the touch target; only the drawn pill is inset. No ripple:
-            // the pill opening under the finger is the press feedback.
+            // The whole slot is the touch target. No ripple: the pill filling under the finger is
+            // the press feedback.
             .selectable(
                 selected = selected,
                 role = Role.Tab,
@@ -271,45 +268,58 @@ private fun FloatingNavIcon(
                 indication = null,
                 onClick = onClick,
             )
-            .padding(vertical = PillInset)
-            .clip(PillShape)
-            .drawBehind { drawRect(accent.copy(alpha = accent.alpha * p())) },
+            .semantics { contentDescription = item.label },
         content = {
-            Icon(
-                imageVector = item.icon,
-                contentDescription = item.label,
-                tint = idleTint,
-                modifier = Modifier.size(IconSize).graphicsLayer { alpha = 1f - p() },
-            )
+            Box(
+                modifier = Modifier
+                    .size(IndicatorWidth, IndicatorHeight)
+                    .clip(PillShape)
+                    .drawBehind { drawRect(accent.copy(alpha = accent.alpha * p())) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = item.icon,
+                    contentDescription = null,
+                    tint = idleTint,
+                    modifier = Modifier.size(IconSize),
+                )
+                // The lit glyph fades in over the idle one, so the colour change rides the pill.
+                Icon(
+                    imageVector = item.icon,
+                    contentDescription = null,
+                    tint = activeTint,
+                    modifier = Modifier.size(IconSize).graphicsLayer { alpha = p() },
+                )
+            }
+            // The bar is a fixed 56dp, so the name grows with the system font only up to 1.3x; past
+            // that it would be clipped by the bar, and the icon's own description carries the name.
+            val fontScale = LocalDensity.current.fontScale
+            val labelScale = if (fontScale > MaxLabelFontScale) MaxLabelFontScale / fontScale else 1f
             Text(
                 item.label,
-                color = onAccent,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
+                color = labelColor,
+                fontSize = LabelSize * labelScale,
+                lineHeight = LabelLineHeight * labelScale,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
-                // The icon already names the tab to accessibility; reading it twice is noise.
                 modifier = Modifier
-                    .widthIn(max = maxWidth - PillPadding * 2)
-                    // The name trails the pill open, so it never shows before there is room for it.
                     .graphicsLayer { alpha = ((p() - 0.35f) / 0.65f).coerceIn(0f, 1f) }
                     .clearAndSetSemantics {},
             )
         },
     ) { measurables, constraints ->
-        val idle = width.roundToPx()
-        val loose = Constraints(maxHeight = constraints.maxHeight)
-        val icon = measurables[0].measure(loose)
-        val label = measurables[1].measure(loose)
-        val open = (label.width + padPx * 2).coerceIn(idle, maxWidth.roundToPx())
-        val w = (idle + (open - idle) * p()).roundToInt().coerceAtLeast(idle)
+        val w = constraints.maxWidth
         val h = constraints.maxHeight
-        // The open pill is the name alone; the glyph fades out where it stood, centred on the
-        // pill, so the eye follows one shape growing rather than two things swapping places.
+        val indicator = measurables[0].measure(Constraints())
+        val label = measurables[1].measure(Constraints(maxWidth = labelMaxWidth.roundToPx()))
+        val gap = LabelGap.roundToPx()
+        val top = (h - indicator.height - gap - label.height) / 2
         layout(w, h) {
-            icon.place((w - icon.width) / 2, (h - icon.height) / 2)
-            label.place((w - label.width) / 2, (h - label.height) / 2)
+            indicator.place((w - indicator.width) / 2, top)
+            // Centred on the slot even when wider than it: the slots beside have no name showing.
+            label.place((w - label.width) / 2, top + indicator.height + gap)
         }
     }
 }
@@ -317,7 +327,11 @@ private fun FloatingNavIcon(
 /** Critically damped enough not to overshoot the bar's width, soft enough to read as motion. */
 private val PillSpring = spring<Float>(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
 private val PillShape = RoundedCornerShape(50)
-private val PillPadding = 14.dp
 
-/** 35dp of pill in the 56dp bar. */
-private val PillInset = 10.5.dp
+/** The lit pill behind the current icon, and the name under it, inside the 56dp bar. */
+private val IndicatorWidth = 52.dp
+private val IndicatorHeight = 28.dp
+private val LabelGap = 2.dp
+private val LabelSize = 11.sp
+private val LabelLineHeight = 13.sp
+private const val MaxLabelFontScale = 1.3f

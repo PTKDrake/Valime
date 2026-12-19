@@ -1,5 +1,6 @@
 package com.ptkdrake.valime.ui.watch
 
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -57,8 +58,13 @@ internal fun ScrollHintColumn(
             verticalArrangement = verticalArrangement,
             content = content,
         )
+        // A hint, not a fixture: once the list has been scrolled the viewer knows it scrolls, and
+        // in a short viewport (a phone held sideways leaves a panel about 150dp) the 56dp fade and
+        // its button sat over the very slider or row being adjusted. There it is a thin edge only.
+        val density = LocalDensity.current
+        val shortViewport = with(density) { scrollState.viewportSize.toDp() } < SHORT_VIEWPORT
         AnimatedVisibility(
-            visible = scrollState.canScrollForward,
+            visible = scrollState.canScrollForward && scrollState.value < with(density) { 24.dp.roundToPx() },
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
@@ -70,7 +76,7 @@ internal fun ScrollHintColumn(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
+                    .height(if (shortViewport) 20.dp else 56.dp)
                     .background(
                         Brush.verticalGradient(
                             0f to fadeColor.copy(alpha = 0f),
@@ -79,7 +85,7 @@ internal fun ScrollHintColumn(
                     ),
                 contentAlignment = Alignment.BottomCenter,
             ) {
-                Box(
+                if (!shortViewport) Box(
                     modifier = Modifier
                         .padding(bottom = 2.dp)
                         .size(32.dp)
@@ -108,3 +114,6 @@ internal fun ScrollHintColumn(
         }
     }
 }
+
+/** Below this a panel's list is too short to give up 56dp to a scroll hint. */
+private val SHORT_VIEWPORT = 240.dp

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="review_detail_watched">Visto</string>
+    <string name="review_detail_watched_state_on">Marcado como visto</string>
+    <string name="review_detail_watched_state_off">Sin marcar como visto</string>
+</resources>

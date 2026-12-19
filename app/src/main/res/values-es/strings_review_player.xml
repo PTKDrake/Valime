@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="watch_tab_subtitle_tracks">Idiomas</string>
+    <string name="watch_tab_subtitle_display">Visualización</string>
+    <string name="watch_tab_picture_sound">Imagen y sonido</string>
+    <string name="watch_tab_playback">Reproducción</string>
+    <string name="caption_pos_bottom">Abajo</string>
+    <string name="caption_pos_top">Arriba</string>
+    <string name="caption_color_white">Blanco</string>
+    <string name="caption_color_yellow">Amarillo</string>
+    <string name="caption_color_cyan">Cian</string>
+    <string name="caption_color_green">Verde</string>
+    <string name="caption_color_magenta">Magenta</string>
+    <string name="caption_color_black">Negro</string>
+    <string name="caption_color_gray">Gris</string>
+    <string name="caption_color_navy">Azul marino</string>
+    <string name="caption_font_sans">Sans</string>
+    <string name="caption_font_serif">Serif</string>
+    <string name="caption_font_mono">Mono</string>
+    <string name="caption_font_narrow">Estrecha</string>
+    <string name="caption_font_casual">Informal</string>
+    <string name="caption_font_script">Manuscrita</string>
+    <string name="caption_edge_none">Ninguno</string>
+    <string name="caption_edge_outline">Contorno</string>
+    <string name="caption_edge_shadow">Sombra</string>
+    <string name="settings_title_gestures_portrait">Gestos en vertical</string>
+    <string name="settings_desc_gestures_portrait">Los gestos de brillo, volumen y avance también funcionan con el móvil en vertical. Desactivados, solo en horizontal.</string>
+</resources>

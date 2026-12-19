@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="watch_tab_subtitle_tracks">Ngôn ngữ</string>
+    <string name="watch_tab_subtitle_display">Hiển thị</string>
+    <string name="watch_tab_picture_sound">Hình &amp; tiếng</string>
+    <string name="watch_tab_playback">Phát lại</string>
+    <string name="caption_pos_bottom">Dưới</string>
+    <string name="caption_pos_top">Trên</string>
+    <string name="caption_color_white">Trắng</string>
+    <string name="caption_color_yellow">Vàng</string>
+    <string name="caption_color_cyan">Xanh lơ</string>
+    <string name="caption_color_green">Xanh lá</string>
+    <string name="caption_color_magenta">Hồng</string>
+    <string name="caption_color_black">Đen</string>
+    <string name="caption_color_gray">Xám</string>
+    <string name="caption_color_navy">Xanh đậm</string>
+    <string name="caption_font_sans">Không chân</string>
+    <string name="caption_font_serif">Có chân</string>
+    <string name="caption_font_mono">Đơn cách</string>
+    <string name="caption_font_narrow">Hẹp</string>
+    <string name="caption_font_casual">Thân mật</string>
+    <string name="caption_font_script">Viết tay</string>
+    <string name="caption_edge_none">Không</string>
+    <string name="caption_edge_outline">Viền</string>
+    <string name="caption_edge_shadow">Đổ bóng</string>
+    <string name="settings_title_gestures_portrait">Vuốt khi xem dọc</string>
+    <string name="settings_desc_gestures_portrait">Vuốt chỉnh độ sáng, âm lượng và tua cả khi cầm máy dọc. Tắt thì chỉ hoạt động khi xoay ngang.</string>
+</resources>

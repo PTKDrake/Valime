@@ -16,7 +16,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -362,13 +365,23 @@ object LibraryStore {
 
     fun isInWatchlist(anilistId: Int): Boolean = _watchlist.value.any { it.anilistId == anilistId }
 
+    private val _savedByViewer = MutableSharedFlow<Int>(extraBufferCapacity = 8)
+
+    /**
+     * A title the viewer saved by hand, just now. Titles arriving from an account sync or an import
+     * are stamped with the current time too, so a new watchlist entry alone cannot say who added it.
+     */
+    val savedByViewer: SharedFlow<Int> = _savedByViewer.asSharedFlow()
+
     fun toggleWatchlist(entry: WatchlistEntry) {
-        val updated = if (isInWatchlist(entry.anilistId)) {
+        val adding = !isInWatchlist(entry.anilistId)
+        val updated = if (!adding) {
             _watchlist.value.filter { it.anilistId != entry.anilistId }
         } else {
             listOf(entry.copy(addedAt = System.currentTimeMillis())) + _watchlist.value
         }
         _watchlist.value = updated
+        if (adding) _savedByViewer.tryEmit(entry.anilistId)
         persist(KEY_WATCHLIST, updated, WatchlistEntry.serializer())
         ReleaseSyncScheduler.runNow(appContext)
         val service = AccountService.active

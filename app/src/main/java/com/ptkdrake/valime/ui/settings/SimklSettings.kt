@@ -157,7 +157,7 @@ internal fun SimklSettingRow() {
 
 /** The device-flow sign-in: a code and a QR for simkl.com/pin, polled until it is approved. */
 @Composable
-private fun SimklDeviceSignInDialog(onDismiss: () -> Unit) {
+internal fun SimklDeviceSignInDialog(onDismiss: () -> Unit) {
     var code by remember { mutableStateOf<SimklDeviceCode?>(null) }
     var failure by remember { mutableStateOf<ValimeFailure?>(null) }
     var attempt by remember { mutableIntStateOf(0) }

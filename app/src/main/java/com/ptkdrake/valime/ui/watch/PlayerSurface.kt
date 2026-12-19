@@ -3041,8 +3041,7 @@ fun PlayerSurface(
                     ),
             ) {
                 Text(
-                    (if (countdown != null) autoSkipCountdownDisplayLabel(countdown, autoSkipSecondsLeft) else skipActionDisplayLabel(label))
-                        .uppercase(),
+                    (if (countdown != null) autoSkipCountdownDisplayLabel(countdown, autoSkipSecondsLeft) else skipActionDisplayLabel(label)),
                     style = if (compactHeight) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                 )

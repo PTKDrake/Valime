@@ -162,6 +162,9 @@ internal class KartoonsTokenPool(
     }
 
     private fun refreshFromMirror(forced: Boolean) {
+        // The mirror repository has not been set up for Valime yet; a request to the placeholder
+        // address could only fail (or, worse, reach whoever registers that name).
+        if (!isUsableMirrorUrl(mirrorUrl)) return
         val fetched = runCatching {
             val request = Request.Builder()
                 .url(mirrorUrl)
@@ -190,7 +193,10 @@ internal class KartoonsTokenPool(
      */
     private fun describe(token: String) = token.take(4) + "…"
 
-    private companion object {
+    internal companion object {
+        /** False for the unfilled `HF_USER/HF_REPO` placeholder (or nothing at all). */
+        fun isUsableMirrorUrl(url: String): Boolean = url.isNotBlank() && "HF_USER" !in url && "HF_REPO" !in url
+
         /**
          * Kartoons account tokens minted via the site's own Stremio flow (sign in, enable the
          * addon, the token is in the generated manifest URL). Each is one whole account: a token

@@ -11,6 +11,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -146,6 +148,8 @@ import com.ptkdrake.valime.R
 fun DownloadsScreen(
     onPlayDownload: (String) -> Unit,
     modifier: Modifier = Modifier,
+    /** Where the empty page sends someone with nothing saved yet: the catalogue. */
+    onExplore: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val device = LocalAppDeviceProfile.current
@@ -327,14 +331,7 @@ fun DownloadsScreen(
         )
 
         if (allSeries.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    stringResource(R.string.shell_downloads_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 32.dp),
-                )
-            }
+            DownloadsEmptyState(onExplore = onExplore)
             return@Column
         }
 
@@ -1293,4 +1290,65 @@ internal fun EpisodeDownload.stateLabel(storageIsFull: Boolean, res: Resources):
 internal fun removeOfflineEpisode(context: Context, episode: OfflineEpisode) {
     if (episode.download != null) EpisodeDownloads.remove(context, episode.id)
     if (episode.exported != null) EpisodeExport.deleteExported(context, episode.id)
+}
+
+/**
+ * The page before anything is saved: what it is for, and the way to something worth saving. The
+ * sentence alone left a blank tab with nowhere to go from it.
+ */
+@Composable
+private fun DownloadsEmptyState(onExplore: (() -> Unit)?) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .padding(bottom = LocalAppChromeBottomInset.current),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 420.dp)
+                .padding(horizontal = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                Modifier
+                    .size(72.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    androidx.compose.material.icons.Icons.Default.Download,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(34.dp),
+                )
+            }
+            Text(
+                stringResource(R.string.shell_downloads_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.padding(top = 20.dp),
+            )
+            if (onExplore != null) {
+                val focus = rememberFocusFill()
+                FilledTonalButton(
+                    onClick = onExplore,
+                    colors = focus.buttonColors(ButtonDefaults.filledTonalButtonColors()),
+                    modifier = Modifier
+                        .padding(top = 24.dp)
+                        .focusFill(focus, RoundedCornerShape(50)),
+                ) {
+                    Icon(
+                        androidx.compose.material.icons.Icons.Default.Search,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.review_shell_downloads_explore))
+                }
+            }
+        }
+    }
 }

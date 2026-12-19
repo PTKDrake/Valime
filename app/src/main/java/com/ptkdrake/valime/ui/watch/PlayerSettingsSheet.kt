@@ -49,6 +49,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalResources
+import com.ptkdrake.valime.ui.settings.displayLabel
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -152,14 +155,17 @@ internal fun PlayerSettingsSheet(
     onEnterPip: (() -> Unit)? = null,
     onOpenInExternalPlayer: (() -> Unit)? = null,
 ) {
+    var settingsTab by rememberSaveable { mutableStateOf(SettingsTab.MEDIA) }
     PlayerOptionsSheet(
         title = stringResource(R.string.watch_a_settings_title),
         paneTitle = stringResource(R.string.watch_a_player_settings),
         closeDescription = stringResource(R.string.watch_a_close_settings),
         onDismiss = onDismiss,
         fullscreen = fullscreen,
+        pinned = { PanelTabs(SettingsTab.entries, settingsTab, { settingsTab = it }) },
     ) {
         SheetSections(
+            tab = settingsTab,
             autoplay = autoplay,
             onAutoplayChange = onAutoplayChange,
             speed = speed,
@@ -221,14 +227,19 @@ internal fun PlayerCaptionsSheet(
     onCaptureSubtitleLine: () -> Unit = {},
     onSubtitleSyncChoice: (SubtitleSyncChoice) -> Unit = {},
 ) {
+    // Split in two because a show with a dozen subtitle files pushed every display control a long
+    // scroll below the list. Kept for the episode: reopening the panel lands where it was left.
+    var captionTab by rememberSaveable { mutableStateOf(CaptionTab.TRACKS) }
     PlayerOptionsSheet(
         title = stringResource(R.string.watch_a_captions),
         paneTitle = stringResource(R.string.watch_a_caption_settings),
         closeDescription = stringResource(R.string.watch_a_close_captions),
         onDismiss = onDismiss,
         fullscreen = fullscreen,
+        pinned = { PanelTabs(CaptionTab.entries, captionTab, { captionTab = it }) },
     ) {
         CaptionSections(
+            tab = captionTab,
             subtitleOptions = subtitleOptions,
             signsToggle = signsToggle,
             emptyTrackMessage = emptyTrackMessage,
@@ -291,6 +302,8 @@ internal fun PlayerOptionsSheet(
     closeDescription: String,
     onDismiss: () -> Unit,
     fullscreen: Boolean = false,
+    /** Held under the header while the sections scroll: a panel's tabs. */
+    pinned: (@Composable ColumnScope.() -> Unit)? = null,
     sections: @Composable ColumnScope.() -> Unit,
 ) {
     if (LocalAppDeviceProfile.current.isTv) {
@@ -303,6 +316,7 @@ internal fun PlayerOptionsSheet(
             // Fixed on television, because there the dp itself carries the viewer's interface
             // scale and a fraction of the screen would cancel it back out.
             panelWidth = SIDE_PANEL_MAX_WIDTH,
+            pinned = pinned,
             content = sections,
         )
         return
@@ -325,6 +339,7 @@ internal fun PlayerOptionsSheet(
                 // two thirds of the screen.
                 panelWidth = (maxWidth * SIDE_PANEL_WIDTH_FRACTION)
                     .coerceIn(SIDE_PANEL_MIN_WIDTH, SIDE_PANEL_MAX_WIDTH),
+                pinned = pinned,
                 content = sections,
             )
         } else {
@@ -332,6 +347,7 @@ internal fun PlayerOptionsSheet(
                 title = title,
                 closeDescription = closeDescription,
                 onDismiss = onDismiss,
+                pinned = pinned,
                 sections = sections,
             )
         }
@@ -345,6 +361,7 @@ private fun PlayerModalSheet(
     title: String,
     closeDescription: String,
     onDismiss: () -> Unit,
+    pinned: (@Composable ColumnScope.() -> Unit)?,
     sections: @Composable ColumnScope.() -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -377,6 +394,7 @@ private fun PlayerModalSheet(
                 closeDescription = closeDescription,
                 onDismiss = onDismiss,
             )
+            pinned?.invoke(this)
             ScrollHintColumn(
                 fadeColor = Midnight.SheetSurface,
                 modifier = Modifier.weight(1f, fill = false),
@@ -401,6 +419,7 @@ private fun PlayerSidePanel(
     onDismiss: () -> Unit,
     tv: Boolean,
     panelWidth: Dp,
+    pinned: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // Fallback only: `exit = FocusRequester.Cancel` below makes Compose's focus system swallow
@@ -454,6 +473,7 @@ private fun PlayerSidePanel(
                 onDismiss = onDismiss,
                 closeModifier = Modifier.focusRequester(initialFocus),
             )
+            pinned?.invoke(this)
             ScrollHintColumn(
                 fadeColor = PlayerPanelSurface,
                 modifier = Modifier.weight(1f, fill = false),
@@ -499,19 +519,14 @@ private fun PanelHeader(
             .padding(bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // No "Now playing" kicker over the title: every panel here is about the episode on screen,
+        // and on a phone held sideways the line cost a row of the 360dp the panel has.
         Column(Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.watch_a_now_playing_kicker),
-                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.8.sp),
-                fontWeight = FontWeight.W800,
-                color = PlayerPanelMutedText,
-            )
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.W800,
                 color = Midnight.Text,
-                modifier = Modifier.padding(top = 3.dp),
             )
         }
         val extraFocus1 = rememberFocusFill()
@@ -534,6 +549,7 @@ private fun PanelHeader(
 
 @Composable
 private fun ColumnScope.SheetSections(
+    tab: SettingsTab,
     autoplay: Boolean,
     onAutoplayChange: (Boolean) -> Unit,
     speed: Float?,
@@ -558,13 +574,27 @@ private fun ColumnScope.SheetSections(
     onEnterPip: (() -> Unit)?,
     onOpenInExternalPlayer: (() -> Unit)?,
 ) {
+    if (tab == SettingsTab.PLAYBACK) {
+        PlaybackSections(
+            speed = speed,
+            onSpeedChange = onSpeedChange,
+            autoplay = autoplay,
+            onAutoplayChange = onAutoplayChange,
+            autoSkip = autoSkip,
+            onAutoSkipChange = onAutoSkipChange,
+            autoSkipFiller = autoSkipFiller,
+            onAutoSkipFillerChange = onAutoSkipFillerChange,
+            skipTimingStatus = skipTimingStatus,
+            skipReport = skipReport,
+            onReportSkipTiming = onReportSkipTiming,
+            onEnterPip = onEnterPip,
+            onOpenInExternalPlayer = onOpenInExternalPlayer,
+        )
+        return
+    }
+    val res = LocalResources.current
     MidnightSectionLabel(stringResource(R.string.watch_a_volume))
     PlayerSliderRow { MediaVolumeSlider(modifier = Modifier.weight(1f), showPercentLabel = true) }
-
-    speed?.let { current ->
-        MidnightSectionLabel(stringResource(R.string.watch_a_playback_speed))
-        SpeedSlider(current, onSpeedChange)
-    }
 
     // The message is shown with an empty ladder as well as a populated one. Embed servers keep
     // their resolutions inside their own player and not every one of them exposes an API to read
@@ -649,9 +679,32 @@ private fun ColumnScope.SheetSections(
             options = PlayerContentScale.entries,
             selected = current,
             onSelect = onContentScaleChange,
-            tabLabel = { it.label },
+            tabLabel = { it.displayLabel(res) },
             claimInitialFocus = false,
         )
+    }
+}
+
+/** Settings' second tab: how the episode plays on, rather than what it looks and sounds like. */
+@Composable
+private fun ColumnScope.PlaybackSections(
+    speed: Float?,
+    onSpeedChange: (Float) -> Unit,
+    autoplay: Boolean,
+    onAutoplayChange: (Boolean) -> Unit,
+    autoSkip: Boolean?,
+    onAutoSkipChange: (Boolean) -> Unit,
+    autoSkipFiller: Boolean?,
+    onAutoSkipFillerChange: (Boolean) -> Unit,
+    skipTimingStatus: SkipTimingStatus?,
+    skipReport: SkipReportState,
+    onReportSkipTiming: (() -> Unit)?,
+    onEnterPip: (() -> Unit)?,
+    onOpenInExternalPlayer: (() -> Unit)?,
+) {
+    speed?.let { current ->
+        MidnightSectionLabel(stringResource(R.string.watch_a_playback_speed))
+        SpeedSlider(current, onSpeedChange)
     }
 
     MidnightSectionLabel(stringResource(R.string.watch_a_playback))
@@ -702,6 +755,7 @@ private fun ColumnScope.SheetSections(
 
 @Composable
 private fun ColumnScope.CaptionSections(
+    tab: CaptionTab,
     subtitleOptions: List<PlayerQualityOption>,
     signsToggle: PlayerSignsToggle?,
     emptyTrackMessage: String,
@@ -716,6 +770,19 @@ private fun ColumnScope.CaptionSections(
     onCaptureSubtitleLine: () -> Unit,
     onSubtitleSyncChoice: (SubtitleSyncChoice) -> Unit,
 ) {
+    if (tab == CaptionTab.DISPLAY) {
+        CaptionDisplaySections(
+            subtitleDelayMs = subtitleDelayMs,
+            onSubtitleDelayChange = onSubtitleDelayChange,
+            persistDelayAcrossEpisodes = persistDelayAcrossEpisodes,
+            onPersistDelayAcrossEpisodesChange = onPersistDelayAcrossEpisodesChange,
+            syncState = syncState,
+            onCaptureSubtitleLine = onCaptureSubtitleLine,
+            onSubtitleSyncChoice = onSubtitleSyncChoice,
+            onCaptionAppearance = onCaptionAppearance,
+        )
+        return
+    }
     MidnightSectionLabel(stringResource(R.string.watch_a_subtitle_track))
     if (subtitleOptions.isEmpty()) {
         MidnightInlineNotice(emptyTrackMessage)
@@ -743,6 +810,38 @@ private fun ColumnScope.CaptionSections(
             onCheckedChange = { if (!toggle.busy) toggle.onCheckedChange(it) },
         )
     }
+
+    if (onImportSubtitle != null || onSearchOpenSubtitles != null) {
+        MidnightSectionLabel(stringResource(R.string.watch_a_add_subs))
+        onSearchOpenSubtitles?.let {
+            MidnightSettingRow(
+                title = stringResource(R.string.watch_a_search_os),
+                description = stringResource(R.string.watch_a_search_os_desc),
+                onClick = it,
+            )
+        }
+        onImportSubtitle?.let {
+            MidnightSettingRow(
+                title = stringResource(R.string.watch_a_import_sub),
+                description = stringResource(R.string.watch_a_import_sub_desc),
+                onClick = it,
+            )
+        }
+    }
+}
+
+/** Captions' second tab: when the lines appear and how they look, apart from which file they come from. */
+@Composable
+private fun ColumnScope.CaptionDisplaySections(
+    subtitleDelayMs: Long?,
+    onSubtitleDelayChange: (Long) -> Unit,
+    persistDelayAcrossEpisodes: Boolean?,
+    onPersistDelayAcrossEpisodesChange: (Boolean) -> Unit,
+    syncState: SubtitleSyncState,
+    onCaptureSubtitleLine: () -> Unit,
+    onSubtitleSyncChoice: (SubtitleSyncChoice) -> Unit,
+    onCaptionAppearance: () -> Unit,
+) {
 
     // The two numbers a viewer reaches for mid-episode, straight under the track they apply to. They
     // used to sit at the foot of the panel, below the import rows and the line-capture flow, and the
@@ -841,24 +940,40 @@ private fun ColumnScope.CaptionSections(
         description = stringResource(R.string.watch_a_caption_appearance_desc),
         onClick = onCaptionAppearance,
     )
+}
 
-    if (onImportSubtitle != null || onSearchOpenSubtitles != null) {
-        MidnightSectionLabel(stringResource(R.string.watch_a_add_subs))
-        onSearchOpenSubtitles?.let {
-            MidnightSettingRow(
-                title = stringResource(R.string.watch_a_search_os),
-                description = stringResource(R.string.watch_a_search_os_desc),
-                onClick = it,
+/** The two halves of the captions panel. */
+private enum class CaptionTab(val labelRes: Int) {
+    TRACKS(R.string.watch_tab_subtitle_tracks),
+    DISPLAY(R.string.watch_tab_subtitle_display),
+}
+
+/** The two halves of the settings panel. */
+private enum class SettingsTab(val labelRes: Int) {
+    MEDIA(R.string.watch_tab_picture_sound),
+    PLAYBACK(R.string.watch_tab_playback),
+}
+
+/** A panel's tabs, pinned under its header so switching never needs a scroll back up. */
+@Composable
+private fun <T> PanelTabs(tabs: List<T>, selected: T, onSelect: (T) -> Unit) where T : Enum<T> {
+    val res = LocalResources.current
+    MidnightUnderlineSelector(
+        options = tabs,
+        selected = selected,
+        onSelect = onSelect,
+        tabLabel = { tab ->
+            res.getString(
+                when (tab) {
+                    is CaptionTab -> tab.labelRes
+                    is SettingsTab -> tab.labelRes
+                    else -> error("not a panel tab")
+                },
             )
-        }
-        onImportSubtitle?.let {
-            MidnightSettingRow(
-                title = stringResource(R.string.watch_a_import_sub),
-                description = stringResource(R.string.watch_a_import_sub_desc),
-                onClick = it,
-            )
-        }
-    }
+        },
+        modifier = Modifier.padding(top = 12.dp),
+        claimInitialFocus = false,
+    )
 }
 
 /**

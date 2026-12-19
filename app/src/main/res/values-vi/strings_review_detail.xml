@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="review_detail_watched">Đã xem</string>
+    <string name="review_detail_watched_state_on">Đã đánh dấu là đã xem</string>
+    <string name="review_detail_watched_state_off">Chưa đánh dấu là đã xem</string>
+</resources>

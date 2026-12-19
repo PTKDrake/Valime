@@ -193,20 +193,13 @@ internal fun InPlayerEpisodeDrawer(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // The same kicker-and-title header as the captions, settings and server panels.
+                    // The same title-only header as the captions, settings and server panels.
                     Column(Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.watch_a_now_playing_kicker),
-                            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.8.sp),
-                            fontWeight = FontWeight.W800,
-                            color = PlayerPanelMutedText,
-                        )
                         Text(
                             text = stringResource(R.string.watch_a_episodes),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.W800,
                             color = Color.White,
-                            modifier = Modifier.padding(top = 3.dp),
                         )
                     }
                     // Offers the layout not on screen: the list icon over a grid, the grid icon over

@@ -247,9 +247,10 @@ fun SectionHeader(
  * AniList's `popularity` as a viewer reads it: 125K, 1.2M. The figure is how many accounts have the
  * title on a list in any status (planning included), which is also what MAL calls "members" — a
  * reach measure beside the score, not a rank, so it must never be printed with a leading "#".
+ *
+ * Shortened the way [locale] writes it (93K, 93 N, 93 mil); see [formatCompactCount]. Pass the app's
+ * locale ([appLocale]) — the default is the device's, which differs once a language is chosen in
+ * Settings.
  */
-fun compactMemberCount(value: Int): String = when {
-    value >= 1_000_000 -> String.format(java.util.Locale.US, "%.1fM", value / 1_000_000f)
-    value >= 1_000 -> String.format(java.util.Locale.US, "%.1fK", value / 1_000f)
-    else -> value.toString()
-}.replace(".0K", "K").replace(".0M", "M")
+fun compactMemberCount(value: Int, locale: java.util.Locale = java.util.Locale.getDefault()): String =
+    formatCompactCount(value, locale)

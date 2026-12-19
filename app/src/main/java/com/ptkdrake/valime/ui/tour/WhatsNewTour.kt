@@ -138,8 +138,10 @@ internal fun tourSteps(isTv: Boolean, res: Resources): List<TourStep> = listOf(
 )
 
 /**
- * What's new, shown once: on the first open of a release that carries a new [TOUR_ID], whether the
- * app was updated or installed fresh — for a new viewer it is the welcome.
+ * What's new, shown once: on the first open of a release that carries a new [TOUR_ID], to someone
+ * who updated from a release without it. A fresh install has nothing to compare against — every
+ * feature is new to that viewer, so a "this got smarter" tour reads as noise — and records the tour
+ * as already seen instead. See [whatsNewTourDecision].
  *
  * "Seen" is a file of its own rather than a setting, so it belongs to the install and not to a
  * profile: a television shared by four profiles shows it once, not four times. It is written when
@@ -164,13 +166,40 @@ object WhatsNewTour {
     fun startIfDue(context: Context) {
         if (active) return
         val file = File(context.applicationContext.filesDir, SEEN_FILE)
-        if (runCatching { file.readText().trim() }.getOrNull() == TOUR_ID) return
+        val seen = runCatching { file.readText().trim() }.getOrNull()
+        val decision = whatsNewTourDecision(seen, TOUR_ID, isFreshInstall(context) || hasNoLibrary(context))
+        if (decision == WhatsNewTourDecision.ALREADY_SEEN) return
         runCatching { file.writeText(TOUR_ID) }
             .onFailure { DiagnosticsLog.throwable("WhatsNewTour could not record itself as seen", it) }
+        if (decision == WhatsNewTourDecision.MARK_SEEN) {
+            DiagnosticsLog.event("WhatsNewTour skipped on a fresh install id=$TOUR_ID")
+            return
+        }
         step = 0
         active = true
         DiagnosticsLog.event("WhatsNewTour started id=$TOUR_ID")
     }
+
+    /**
+     * Installed and never updated since: the package's install and update times are one moment
+     * until the first update replaces the APK. Unknown counts as an update, so a device that cannot
+     * say still gets the tour rather than silently missing it.
+     */
+    private fun isFreshInstall(context: Context): Boolean = runCatching {
+        val app = context.applicationContext
+        @Suppress("DEPRECATION")
+        val info = app.packageManager.getPackageInfo(app.packageName, 0)
+        info.firstInstallTime == info.lastUpdateTime
+    }.getOrDefault(false)
+
+    /**
+     * Nothing watched or saved on this install: data cleared, or a reinstall over an old APK, which
+     * leaves the install and update times apart. The tour is about a Home shaped by what the viewer
+     * watched, so there is nothing for it to show yet either way.
+     */
+    private fun hasNoLibrary(context: Context): Boolean = runCatching {
+        context.applicationContext.getSharedPreferences("miruro_library", Context.MODE_PRIVATE).all.isEmpty()
+    }.getOrDefault(false)
 
     internal fun next(count: Int) {
         if (step + 1 >= count) finish() else step++
@@ -183,6 +212,20 @@ object WhatsNewTour {
         bounds.clear()
     }
 }
+
+internal enum class WhatsNewTourDecision { SHOW, MARK_SEEN, ALREADY_SEEN }
+
+/**
+ * Whether [tourId] runs now. [seenId] is the last tour recorded as seen on this install, null when
+ * none ever was. An install that has never been updated has no "before" for the tour to compare
+ * Home with, so it only records the tour; anyone who updated into it sees it once.
+ */
+internal fun whatsNewTourDecision(seenId: String?, tourId: String, freshInstall: Boolean): WhatsNewTourDecision =
+    when {
+        seenId == tourId -> WhatsNewTourDecision.ALREADY_SEEN
+        freshInstall -> WhatsNewTourDecision.MARK_SEEN
+        else -> WhatsNewTourDecision.SHOW
+    }
 
 /**
  * Marks what [target] is. Costs nothing while no tour runs; during one it reports where the thing

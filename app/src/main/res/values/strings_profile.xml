@@ -246,7 +246,7 @@
     <string name="profile_continue_watching_hint_phone">Long-press a title to remove it or move it on your anime list</string>
     <string name="profile_nothing_watched">Nothing watched yet</string>
     <string name="profile_hero_title">Your anime, in one place</string>
-    <string name="profile_hero_body">Connect AniList or MyAnimeList to browse every list, score, and episode progress from Valime.</string>
+    <string name="profile_hero_body">Connect AniList, MyAnimeList or Simkl to browse every list, score, and episode progress from Valime.</string>
     <string name="profile_continue_with">Continue with %1$s</string>
     <string name="profile_sync_with">Sync with %1$s</string>
     <string name="profile_sign_in_from_phone">Sign in from my phone</string>

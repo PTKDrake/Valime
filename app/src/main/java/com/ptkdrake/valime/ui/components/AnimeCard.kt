@@ -87,6 +87,9 @@ fun AnimeCard(
         AnimeListActionsDialog(
             anilistId = media.id,
             title = shownTitle,
+            // The heading is the app-language title; a list row keeps AniList's own, as every other
+            // save does, so switching language never leaves a stale translation in My List.
+            storedTitle = media.title.preferred,
             cover = media.coverImage.best,
             metadata = listOfNotNull(
                 media.format?.replace('_', ' '),
@@ -328,7 +331,7 @@ private fun AdultBadge(modifier: Modifier = Modifier) {
 /** AniList's community score on a poster, shared by every media card presentation. */
 @Composable
 fun RatingBadge(score: Int, modifier: Modifier = Modifier) {
-    ScoreTag("$score%", stringResource(R.string.shell_rated_percent, score), modifier)
+    ScoreTag(formatScorePercent(score, appLocale()), stringResource(R.string.shell_rated_percent, score), modifier)
 }
 
 /**

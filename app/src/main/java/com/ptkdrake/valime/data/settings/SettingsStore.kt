@@ -938,6 +938,14 @@ object SettingsStore {
     val playerSeekGesture = _playerSeekGesture.asStateFlow()
 
     /**
+     * Whether the brightness, volume and seek swipes also work with the phone upright. Off by
+     * default: in portrait the player is a strip at the top of a page that scrolls, and a thumb on
+     * its way to scroll the episode list kept changing the volume or the place in the episode.
+     */
+    private val _playerGesturesInPortrait = MutableStateFlow(false)
+    val playerGesturesInPortrait = _playerGesturesInPortrait.asStateFlow()
+
+    /**
      * The brightness the player opens at, written by the brightness swipe itself.
      *
      * It used to last exactly as long as one episode: the window override was cleared when the
@@ -1860,6 +1868,11 @@ object SettingsStore {
         scope.launch { store.edit { it[PLAYER_SEEK_GESTURE] = value } }
     }
 
+    fun setPlayerGesturesInPortrait(value: Boolean) {
+        _playerGesturesInPortrait.value = value
+        scope.launch { store.edit { it[PLAYER_GESTURES_IN_PORTRAIT] = value } }
+    }
+
     /**
      * Records where the brightness swipe was let go. Called once per drag rather than per frame:
      * every write re-emits the whole preference file, and a drag is hundreds of touch events.
@@ -2180,6 +2193,7 @@ object SettingsStore {
         _dohProvider.value = DohProvider.fromStored(prefs[DOH_PROVIDER]).also(AppDns::select)
         _playerGestures.value = prefs[PLAYER_GESTURES] ?: true
         _playerSeekGesture.value = prefs[PLAYER_SEEK_GESTURE] ?: true
+        _playerGesturesInPortrait.value = prefs[PLAYER_GESTURES_IN_PORTRAIT] ?: false
         _playerBrightness.value =
             coercePlayerBrightness(prefs[PLAYER_BRIGHTNESS] ?: PLAYER_BRIGHTNESS_FOLLOW_SYSTEM)
         _playerStatusBar.value = prefs[PLAYER_STATUS_BAR] ?: true
@@ -2340,6 +2354,7 @@ object SettingsStore {
     private val LAST_PIPE_ORIGIN = stringPreferencesKey("last_pipe_origin")
     private val PLAYER_GESTURES = booleanPreferencesKey("player_gestures")
     private val PLAYER_SEEK_GESTURE = booleanPreferencesKey("player_seek_gesture")
+    private val PLAYER_GESTURES_IN_PORTRAIT = booleanPreferencesKey("player_gestures_in_portrait")
     private val PLAYER_BRIGHTNESS = floatPreferencesKey("player_brightness")
     private val PLAYER_STATUS_BAR = booleanPreferencesKey("player_status_bar")
     private val PLAYER_CLOCK = booleanPreferencesKey("player_clock")
@@ -2414,6 +2429,7 @@ object SettingsStore {
         HOLD_TO_SPEED_ENABLED,
         PLAYER_GESTURES,
         PLAYER_SEEK_GESTURE,
+        PLAYER_GESTURES_IN_PORTRAIT,
         PLAYER_STATUS_BAR,
         PLAYER_CLOCK,
         TV_DOUBLE_BACK_TO_EXIT,

@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -100,6 +101,11 @@ internal fun Modifier.popupGlass(backdrop: PopupBackdrop?): Modifier =
             var position by remember { mutableStateOf(Offset.Zero) }
             onGloballyPositioned { position = it.positionOnScreen() }
                 .drawBehind {
+                    // The copy is of the app's window only. A video plays in its own surface
+                    // behind that window, so over the player the copy is a transparent hole, and
+                    // the panel let the live picture — subtitles and all — run through its text.
+                    // An opaque floor under the copy closes it; everywhere else the copy covers it.
+                    drawRect(GlassFloor)
                     drawImage(
                         image = backdrop.image,
                         dstOffset = IntOffset(
@@ -112,6 +118,9 @@ internal fun Modifier.popupGlass(backdrop: PopupBackdrop?): Modifier =
                 }
         }
     }
+
+/** Under the copy; the sheet surface's own near-black, opaque. */
+private val GlassFloor = Color(0xFF08060B)
 
 /** Copies are taken at 1/[SCALE] of the window in each direction. */
 private const val SCALE = 4

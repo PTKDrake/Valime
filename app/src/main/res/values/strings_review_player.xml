@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="watch_tab_subtitle_tracks">Languages</string>
+    <string name="watch_tab_subtitle_display">Display</string>
+    <string name="watch_tab_picture_sound">Picture &amp; sound</string>
+    <string name="watch_tab_playback">Playback</string>
+    <string name="caption_pos_bottom">Bottom</string>
+    <string name="caption_pos_top">Top</string>
+    <string name="caption_color_white">White</string>
+    <string name="caption_color_yellow">Yellow</string>
+    <string name="caption_color_cyan">Cyan</string>
+    <string name="caption_color_green">Green</string>
+    <string name="caption_color_magenta">Magenta</string>
+    <string name="caption_color_black">Black</string>
+    <string name="caption_color_gray">Gray</string>
+    <string name="caption_color_navy">Navy</string>
+    <string name="caption_font_sans">Sans</string>
+    <string name="caption_font_serif">Serif</string>
+    <string name="caption_font_mono">Mono</string>
+    <string name="caption_font_narrow">Narrow</string>
+    <string name="caption_font_casual">Casual</string>
+    <string name="caption_font_script">Script</string>
+    <string name="caption_edge_none">None</string>
+    <string name="caption_edge_outline">Outline</string>
+    <string name="caption_edge_shadow">Shadow</string>
+    <string name="settings_title_gestures_portrait">Swipe gestures upright</string>
+    <string name="settings_desc_gestures_portrait">Brightness, volume and seek swipes also work with the phone upright. Off, they work only in landscape.</string>
+</resources>

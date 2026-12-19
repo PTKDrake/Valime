@@ -149,6 +149,12 @@ internal fun normalizePipeDownloadUrl(url: String): String =
     }
 
 private const val PAHE_DOWNLOAD_ORIGIN = "https://pahe.win/"
+/**
+ * A third-party Cloudflare Worker inherited from Anilili, not run by this project. Every pahe.win
+ * download link is rewritten through it, so its operator sees which episodes are being downloaded
+ * (and from which addresses). Kept because the downloads depend on it; replace it with a worker
+ * Valime controls before relying on it.
+ */
 private const val PAHE_DOWNLOAD_WORKER = "https://orange-leaf-cefa.asd-968.workers.dev/"
 
 /**

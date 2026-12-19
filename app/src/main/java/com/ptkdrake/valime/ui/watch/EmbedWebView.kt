@@ -2553,7 +2553,7 @@ private fun WebSkipButton(
             ),
     ) {
         Text(
-            label.uppercase(),
+            label,
             style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
         )
