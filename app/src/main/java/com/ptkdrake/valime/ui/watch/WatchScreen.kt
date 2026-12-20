@@ -258,7 +258,7 @@ fun WatchScreen(
     onOpenNextSeason: (NextSeasonRequest, Boolean) -> Unit = { _, _ -> },
     /** Where an `valime://watch/…?t=` link asked to start [episode]; null plays from the saved position. */
     startAtMs: Long? = null,
-    vm: WatchViewModel = viewModel(),
+    vm: WatchViewModel = viewModel(viewModelStoreOwner = remember(animeId) { WatchSessions.ownerFor(animeId) }),
 ) {
     // An Episodes route is a browser, not a playback request. It opts in only after a row is
     // selected; direct Watch/Resume routes represent the selection already.
