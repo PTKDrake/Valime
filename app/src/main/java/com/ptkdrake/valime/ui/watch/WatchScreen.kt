@@ -1609,7 +1609,9 @@ private fun WatchContent(
                         title = data.seriesTitle,
                         subtitle = listOfNotNull(
                             if (isMovie) null else stringResource(R.string.watch_a_episode_n, data.current.displayNumber),
-                            ProviderCatalog.label(data.provider),
+                            // A torrent is told apart by its release, not by the word "Torrent".
+                            playerSourceOptions.firstOrNull { it.selected && it.release }?.label
+                                ?: ProviderCatalog.label(data.provider),
                         ).joinToString(" · "),
                     )
                 }
