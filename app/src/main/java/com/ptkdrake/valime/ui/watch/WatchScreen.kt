@@ -301,28 +301,8 @@ fun WatchScreen(
     // to the player they left rather than to the episode page.
     var fullscreen by rememberSaveable(animeId, device.isTv) { mutableStateOf(device.isTv || startFullscreen) }
     val currentFullscreen by rememberUpdatedState(fullscreen)
-    // Turning a phone on its side while watching is asking for the big picture: the inline player
-    // left two thirds of a 430dp-tall window for a 16:9 box with the title and synopsis crammed
-    // under it. Only the turn itself does this — leaving fullscreen while still holding the phone
-    // sideways stays out of it, and a tablet keeps its roomy inline layout.
-    val configuration = LocalConfiguration.current
-    val phoneLandscape = !device.isTv &&
-        configuration.smallestScreenWidthDp < 600 &&
-        configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-    var wasPhoneLandscape by remember { mutableStateOf<Boolean?>(null) }
-    // Fullscreen the turn asked for follows the phone back: the window is left free to rotate, and
-    // turning upright again returns to the page, as the fullscreen button's locked landscape does not.
-    var fullscreenFromTurn by remember(animeId) { mutableStateOf(false) }
-    LaunchedEffect(phoneLandscape) {
-        if (phoneLandscape && wasPhoneLandscape != true && !fullscreen && !openEpisodesInExternalPlayer && device.isTv) {
-            fullscreenFromTurn = true
-            fullscreen = true
-        } else if (!phoneLandscape && wasPhoneLandscape == true && fullscreen && fullscreenFromTurn) {
-            fullscreen = false
-        }
-        wasPhoneLandscape = phoneLandscape
-    }
-    LaunchedEffect(fullscreen) { if (!fullscreen) fullscreenFromTurn = false }
+    // Turning the phone does not open the player: on the episode page nothing is playing yet, and
+    // playback starts only from Play or a source.
     val currentOnOpenNextSeason by rememberUpdatedState(onOpenNextSeason)
     LaunchedEffect(vm) {
         vm.nextSeasonRequests.collect { request ->
@@ -397,11 +377,9 @@ fun WatchScreen(
     }
 
     // Drive orientation from the fullscreen flag; restore it (and the bars) on leave.
-    DisposableEffect(fullscreen, fullscreenFromTurn, device.isTv) {
+    DisposableEffect(fullscreen, device.isTv) {
         if (activity != null && !device.isTv) {
-            activity.requestedOrientation = if (fullscreen && fullscreenFromTurn) {
-                ActivityInfo.SCREEN_ORIENTATION_USER
-            } else if (fullscreen) {
+            activity.requestedOrientation = if (fullscreen) {
                 ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             } else {
                 ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
