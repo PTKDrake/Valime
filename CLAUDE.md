@@ -32,7 +32,7 @@ Run the same checks as CI (`.github/workflows/ci.yml`) before calling a change d
 
 ## Conventions
 
-- Most Kotlin and XML files use CRLF line endings. Keep each file's existing endings when editing.
+- Kotlin sources use CRLF; resources, Gradle files and Markdown use LF. Keep each file's existing endings when editing.
 - Every user-facing string goes in `values/`, `values-vi/` and `values-es/`. Write UI text short and plain.
 - Comments explain why, briefly. Avoid long explanatory prose in code, strings, commits and PR titles.
 - Android's ICU regex rejects an unescaped `}` that JVM tests accept. Write `\}`.
