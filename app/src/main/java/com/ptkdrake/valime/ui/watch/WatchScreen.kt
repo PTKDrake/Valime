@@ -842,7 +842,9 @@ private fun WatchContent(
             res = res,
             context = sourceContext,
             preferredLanguages = preferredSourceLanguages.mapTo(linkedSetOf()) { it.label },
-            playingTorrentUrl = playingTorrentUrl,
+            // The page has no player running, so nothing reports a playing release: the one
+            // the episode resolved to is the one Play will open.
+            playingTorrentUrl = playingTorrentUrl ?: data.chosenStream?.url,
             onChangeSource = onChangeSource,
         )
     }
