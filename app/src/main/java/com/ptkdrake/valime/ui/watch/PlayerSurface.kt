@@ -348,10 +348,16 @@ fun PlayerSurface(
     val res = LocalResources.current
     val device = LocalAppDeviceProfile.current
     val scope = rememberCoroutineScope()
-    var attachedSubtitles by remember(animeId, episode) {
-        mutableStateOf<List<SubtitleItem>>(emptyList())
+    val attachedKey = AttachedSubtitleMemory.key(animeId, episode)
+    var attachedSubtitles by remember(attachedKey) {
+        mutableStateOf(AttachedSubtitleMemory.get(attachedKey)?.subtitles.orEmpty())
     }
-    var selectedAttachedSubtitleUrl by remember(animeId, episode) { mutableStateOf<String?>(null) }
+    var selectedAttachedSubtitleUrl by remember(attachedKey) {
+        mutableStateOf(AttachedSubtitleMemory.get(attachedKey)?.selectedUrl)
+    }
+    LaunchedEffect(attachedKey, attachedSubtitles, selectedAttachedSubtitleUrl) {
+        AttachedSubtitleMemory.put(attachedKey, AttachedSubtitleMemory.Entry(attachedSubtitles, selectedAttachedSubtitleUrl))
+    }
     var openSubtitlesVisible by remember(animeId, episode) { mutableStateOf(false) }
     var sourcesPanelExpanded by remember(animeId, episode) { mutableStateOf(false) }
     val allSubtitles = remember(subtitles, attachedSubtitles) {
@@ -486,6 +492,34 @@ fun PlayerSurface(
     // Attaching a file is a deliberate choice for the episode on screen, and it is marked only as
     // the default track — which a language preference outranks in Media3's scoring. So the standing
     // preference stands down for as long as an attached subtitle is the selected one.
+    // The default flag only suggests the attached track; an embedded track flagged default as well,
+    // or a forced one, could still win. Select it outright once the player lists it, once per
+    // prepare, so a later pick from the captions panel is left alone.
+    var attachedSelectionApplied by remember(attachedKey) { mutableStateOf<String?>(null) }
+    LaunchedEffect(controller, tracksRevision, selectedAttachedSubtitleUrl, preparedSubtitleSignature) {
+        val activeController = controller ?: return@LaunchedEffect
+        val url = selectedAttachedSubtitleUrl ?: return@LaunchedEffect
+        val applyKey = "$url|$preparedSubtitleSignature"
+        if (attachedSelectionApplied == applyKey) return@LaunchedEffect
+        val label = attachedSubtitles.firstOrNull { it.url == url }?.label
+        val match = activeController.currentTracks.groups
+            .filter { it.type == C.TRACK_TYPE_TEXT && it.isSupported }
+            .firstNotNullOfOrNull { group ->
+                (0 until group.length).firstOrNull { index ->
+                    val format = group.getTrackFormat(index)
+                    format.id?.endsWith(url) == true || label != null && format.label == label
+                }?.let { group to it }
+            } ?: return@LaunchedEffect
+        attachedSelectionApplied = applyKey
+        val (group, index) = match
+        if (group.isTrackSelected(index)) return@LaunchedEffect
+        activeController.trackSelectionParameters = activeController.trackSelectionParameters
+            .buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, listOf(index)))
+            .build()
+        DiagnosticsLog.event("PlayerSurface attached subtitle selected label=${label?.take(60)}")
+    }
     LaunchedEffect(
         controller,
         preferredSubtitleLanguage,
@@ -1024,6 +1058,7 @@ fun PlayerSurface(
             .setSubtitleConfigurations(
                 allSubtitles.mapIndexed { index, subtitle ->
                     MediaItem.SubtitleConfiguration.Builder(Uri.parse(subtitle.url))
+                        .setId(subtitle.url)
                         .setMimeType(subtitle.mimeType ?: mimeFor(subtitle.url))
                         .setLanguage(subtitle.language)
                         .setLabel(subtitle.label)
