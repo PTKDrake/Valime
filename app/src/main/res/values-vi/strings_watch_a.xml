@@ -240,4 +240,11 @@
     <plurals name="watch_a_os_downloads">
         <item quantity="other">%1$d lượt tải</item>
     </plurals>
+    <string name="watch_a_share_episode">Chia sẻ tập</string>
+    <string name="watch_a_no_playable_source">Chưa có nguồn phát được tập này</string>
+    <string name="watch_a_all_episodes">Chọn tập</string>
+    <string name="watch_a_audio_single">Luồng này chỉ có một bản âm thanh.</string>
+    <string name="watch_a_os_all_count">Tất cả · %1$d</string>
+    <string name="watch_a_os_season_short">Mùa</string>
+    <string name="watch_a_os_episode_short">Tập</string>
 </resources>

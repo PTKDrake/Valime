@@ -12,6 +12,24 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -142,7 +160,30 @@ internal fun OpenSubtitlesPanel(
         }
     }
 
+    var downloadingId by remember { mutableStateOf<Long?>(null) }
+    fun download(result: OpenSubtitleSearchResult) {
+        if (busyMessage != null) return
+        scope.launch {
+            busyMessage = res.getString(R.string.watch_a_os_downloading)
+            downloadingId = result.fileId
+            errorMessage = null
+            runCatching {
+                OpenSubtitlesAuthManager.withSession {
+                    downloadOpenSubtitle(context, client, result)
+                }
+            }.onSuccess(onAttach)
+                .onFailure { error ->
+                    errorMessage = error
+                        .toFailure(ValimeError.SUBTITLE_DOWNLOAD_FAILED)
+                        .withCode()
+                }
+            busyMessage = null
+            downloadingId = null
+        }
+    }
+
     LaunchedEffect(Unit) {
+        if (!device.isTv) return@LaunchedEffect
         kotlinx.coroutines.delay(64)
         runCatching { closeFocus.requestFocus() }
     }
@@ -151,6 +192,40 @@ internal fun OpenSubtitlesPanel(
         while (busyMessage != null) kotlinx.coroutines.delay(16)
         automaticSearchStarted = true
         searchCurrentEpisode()
+    }
+
+    if (!device.isTv) {
+        PhoneOpenSubtitles(
+            blockedMessage = when {
+                !client.isConfigured -> stringResource(R.string.watch_a_os_not_configured)
+                !accountLoggedIn -> stringResource(R.string.watch_a_os_sign_in)
+                else -> null
+            },
+            query = query,
+            onQueryChange = { query = it },
+            season = season,
+            onSeasonChange = { season = it.filter(Char::isDigit).take(3) },
+            episode = episode,
+            onEpisodeChange = { episode = it.filter(Char::isDigit).take(4) },
+            languages = languages,
+            onLanguagesChange = { languages = it },
+            results = results,
+            searching = busyMessage != null && downloadingId == null,
+            downloadingId = downloadingId,
+            errorMessage = errorMessage,
+            emptyMessage = when {
+                results.isNotEmpty() || busyMessage != null || errorMessage != null -> null
+                !hasSearched -> null
+                episode.isNotBlank() -> stringResource(R.string.watch_a_os_no_results_ep, query, episode)
+                else -> stringResource(R.string.watch_a_os_no_results, query)
+            },
+            onSearch = {
+                if (query.isNotBlank() && languages.isNotBlank()) scope.launch { searchCurrentEpisode() }
+            },
+            onPick = ::download,
+            onDismiss = onDismiss,
+        )
+        return
     }
 
     Box(
@@ -330,24 +405,7 @@ internal fun OpenSubtitlesPanel(
                         result = result,
                         // Rows keep their click for the same reason the Search button keeps its
                         // enabled state: going un-clickable mid-download drops the remote's focus.
-                        onClick = {
-                            if (busyMessage != null) return@SubtitleResultRow
-                            scope.launch {
-                                busyMessage = res.getString(R.string.watch_a_os_downloading)
-                                errorMessage = null
-                                runCatching {
-                                    OpenSubtitlesAuthManager.withSession {
-                                        downloadOpenSubtitle(context, client, result)
-                                    }
-                                }.onSuccess(onAttach)
-                                    .onFailure { error ->
-                                        errorMessage = error
-                                            .toFailure(ValimeError.SUBTITLE_DOWNLOAD_FAILED)
-                                            .withCode()
-                                    }
-                                busyMessage = null
-                            }
-                        },
+                        onClick = { download(result) },
                         modifier = if (index == 0) Modifier.focusRequester(resultsFocus) else Modifier,
                     )
             }
@@ -425,6 +483,299 @@ private fun SubtitleResultRow(
 }
 
 private const val MAX_VISIBLE_RESULTS = 20
+
+/**
+ * The phone's subtitle search: results first, like a list of tracks, with the query folded into
+ * one bar and the languages as chips. Picking a row downloads it and turns it on.
+ */
+@Composable
+private fun PhoneOpenSubtitles(
+    blockedMessage: String?,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    season: String,
+    onSeasonChange: (String) -> Unit,
+    episode: String,
+    onEpisodeChange: (String) -> Unit,
+    languages: String,
+    onLanguagesChange: (String) -> Unit,
+    results: List<OpenSubtitleSearchResult>,
+    searching: Boolean,
+    downloadingId: Long?,
+    errorMessage: String?,
+    emptyMessage: String?,
+    onSearch: () -> Unit,
+    onPick: (OpenSubtitleSearchResult) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var editingLanguages by remember { mutableStateOf(false) }
+    var languageFilter by remember(results) { mutableStateOf<String?>(null) }
+    val resultLanguages = remember(results) {
+        results.groupingBy { it.language.lowercase() }.eachCount().toList().sortedByDescending { it.second }
+    }
+    val shown = remember(results, languageFilter) {
+        results.filter { languageFilter == null || it.language.equals(languageFilter, ignoreCase = true) }
+    }
+    val panelColor = Color(0xFF17171B)
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = Color.White,
+        unfocusedTextColor = Color.White,
+        focusedLabelColor = Color.White.copy(alpha = 0.8f),
+        unfocusedLabelColor = Color.White.copy(alpha = 0.55f),
+        unfocusedBorderColor = Color.White.copy(alpha = 0.22f),
+        cursorColor = Color.White,
+    )
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.55f))
+            .clickable(interactionSource = null, indication = null, onClick = onDismiss),
+    ) {
+        val wide = maxWidth > maxHeight
+        val panelModifier = if (wide) {
+            Modifier
+                .align(Alignment.CenterEnd)
+                .fillMaxHeight()
+                .width(minOf(460.dp, maxWidth * 0.62f))
+                .background(panelColor, RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp))
+        } else {
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .fillMaxHeight(0.86f)
+                .background(panelColor, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+        }
+        Column(
+            panelModifier
+                .clickable(interactionSource = null, indication = null, onClick = {})
+                .imePadding()
+                .padding(top = 8.dp),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "OpenSubtitles",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.watch_a_os_close), tint = Color.White)
+                }
+            }
+            if (blockedMessage != null) {
+                Text(
+                    blockedMessage,
+                    color = Color.White.copy(alpha = 0.82f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(20.dp),
+                )
+                return@Column
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    placeholder = { Text(stringResource(R.string.watch_a_os_title_hint), maxLines = 1) },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color.White.copy(alpha = 0.6f)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedTextField(
+                    value = season,
+                    onValueChange = onSeasonChange,
+                    label = { Text(stringResource(R.string.watch_a_os_season_short), maxLines = 1) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.width(62.dp),
+                )
+                OutlinedTextField(
+                    value = episode,
+                    onValueChange = onEpisodeChange,
+                    label = { Text(stringResource(R.string.watch_a_os_episode_short), maxLines = 1) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.width(70.dp),
+                )
+            }
+            if (editingLanguages) {
+                OutlinedTextField(
+                    value = languages,
+                    onValueChange = onLanguagesChange,
+                    label = { Text(stringResource(R.string.watch_a_os_languages)) },
+                    supportingText = { Text(stringResource(R.string.watch_a_os_codes)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = {
+                        editingLanguages = false
+                        onSearch()
+                    }),
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
+            val chipColors = FilterChipDefaults.filterChipColors(
+                labelColor = Color.White.copy(alpha = 0.8f),
+                iconColor = Color.White.copy(alpha = 0.8f),
+                selectedContainerColor = Color.White,
+                selectedLabelColor = Color.Black,
+            )
+            LazyRow(
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            ) {
+                item {
+                    FilterChip(
+                        selected = editingLanguages,
+                        onClick = { editingLanguages = !editingLanguages },
+                        label = { Text(languages.uppercase().replace(",", ", ").ifBlank { "—" }) },
+                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.watch_a_os_languages), modifier = Modifier.size(16.dp)) },
+                        colors = chipColors,
+                    )
+                }
+                if (resultLanguages.size > 1) {
+                    item {
+                        FilterChip(
+                            selected = languageFilter == null,
+                            onClick = { languageFilter = null },
+                            label = { Text(stringResource(R.string.watch_a_os_all_count, results.size)) },
+                            colors = chipColors,
+                        )
+                    }
+                    items(resultLanguages, key = { it.first }) { (code, count) ->
+                        FilterChip(
+                            selected = languageFilter == code,
+                            onClick = { languageFilter = if (languageFilter == code) null else code },
+                            label = { Text("${languageDisplayName(code)} · $count") },
+                            colors = chipColors,
+                        )
+                    }
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(3.dp).padding(horizontal = 16.dp)) {
+                if (searching) LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+            errorMessage?.let {
+                Text(
+                    it,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                )
+            }
+            emptyMessage?.let {
+                Text(
+                    it,
+                    color = Color.White.copy(alpha = 0.62f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                )
+            }
+            LazyColumn(
+                Modifier.fillMaxWidth().weight(1f),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 24.dp),
+            ) {
+                items(shown, key = { it.fileId }) { result ->
+                    PhoneSubtitleRow(
+                        result = result,
+                        downloading = downloadingId == result.fileId,
+                        enabled = downloadingId == null,
+                        onClick = { onPick(result) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PhoneSubtitleRow(
+    result: OpenSubtitleSearchResult,
+    downloading: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val trustedLabel = stringResource(R.string.watch_a_os_badge_trusted)
+    val machineLabel = stringResource(R.string.watch_a_os_badge_machine)
+    val details = buildList {
+        add(pluralStringResource(R.plurals.watch_a_os_downloads, result.downloads, result.downloads))
+        if (result.trusted) add(trustedLabel)
+        if (result.hearingImpaired) add("CC")
+        if (result.aiTranslated) add("AI")
+        if (result.machineTranslated) add(machineLabel)
+    }.joinToString(" · ")
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(40.dp)
+                .background(Color.White.copy(alpha = 0.1f), RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                result.language.uppercase().take(5),
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelMedium,
+            )
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(
+                result.releaseName.ifBlank { result.fileName },
+                color = Color.White,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                details,
+                color = Color.White.copy(alpha = 0.55f),
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+            if (downloading) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.White)
+            } else {
+                Icon(Icons.Default.Download, contentDescription = null, tint = Color.White.copy(alpha = if (enabled) 0.7f else 0.3f))
+            }
+        }
+    }
+}
+
+private fun languageDisplayName(code: String): String {
+    val locale = Locale.forLanguageTag(code.replace('_', '-'))
+    val name = locale.getDisplayLanguage(Locale.getDefault())
+    return name.takeIf { it.isNotBlank() && !it.equals(code, ignoreCase = true) }
+        ?.replaceFirstChar { it.titlecase(Locale.getDefault()) }
+        ?: code.uppercase()
+}
 
 internal fun openSubtitlesEpisodeField(value: String): String = value.trim()
     .toDoubleOrNull()

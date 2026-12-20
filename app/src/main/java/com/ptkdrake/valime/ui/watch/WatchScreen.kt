@@ -137,6 +137,9 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.ptkdrake.valime.data.AppGraph
@@ -255,7 +258,7 @@ fun WatchScreen(
     onOpenNextSeason: (NextSeasonRequest, Boolean) -> Unit = { _, _ -> },
     /** Where an `valime://watch/…?t=` link asked to start [episode]; null plays from the saved position. */
     startAtMs: Long? = null,
-    vm: WatchViewModel = viewModel(),
+    vm: WatchViewModel = viewModel(viewModelStoreOwner = remember(animeId) { WatchSessions.ownerFor(animeId) }),
 ) {
     // An Episodes route is a browser, not a playback request. It opts in only after a row is
     // selected; direct Watch/Resume routes represent the selection already.
@@ -294,30 +297,12 @@ fun WatchScreen(
     // video — episode grid, source pickers, season summary — is the anime page's job now, and
     // showing it again on the way out only put a second, worse copy of it between the viewer and
     // the screen they actually wanted. Everything it offered lives in the player's own panels.
-    var fullscreen by remember(animeId, device.isTv) { mutableStateOf(device.isTv || startFullscreen) }
+    // Saveable: when the system recreates the activity behind another app, the viewer comes back
+    // to the player they left rather than to the episode page.
+    var fullscreen by rememberSaveable(animeId, device.isTv) { mutableStateOf(device.isTv || startFullscreen) }
     val currentFullscreen by rememberUpdatedState(fullscreen)
-    // Turning a phone on its side while watching is asking for the big picture: the inline player
-    // left two thirds of a 430dp-tall window for a 16:9 box with the title and synopsis crammed
-    // under it. Only the turn itself does this — leaving fullscreen while still holding the phone
-    // sideways stays out of it, and a tablet keeps its roomy inline layout.
-    val configuration = LocalConfiguration.current
-    val phoneLandscape = !device.isTv &&
-        configuration.smallestScreenWidthDp < 600 &&
-        configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-    var wasPhoneLandscape by remember { mutableStateOf<Boolean?>(null) }
-    // Fullscreen the turn asked for follows the phone back: the window is left free to rotate, and
-    // turning upright again returns to the page, as the fullscreen button's locked landscape does not.
-    var fullscreenFromTurn by remember(animeId) { mutableStateOf(false) }
-    LaunchedEffect(phoneLandscape) {
-        if (phoneLandscape && wasPhoneLandscape != true && !fullscreen && !openEpisodesInExternalPlayer) {
-            fullscreenFromTurn = true
-            fullscreen = true
-        } else if (!phoneLandscape && wasPhoneLandscape == true && fullscreen && fullscreenFromTurn) {
-            fullscreen = false
-        }
-        wasPhoneLandscape = phoneLandscape
-    }
-    LaunchedEffect(fullscreen) { if (!fullscreen) fullscreenFromTurn = false }
+    // Turning the phone does not open the player: on the episode page nothing is playing yet, and
+    // playback starts only from Play or a source.
     val currentOnOpenNextSeason by rememberUpdatedState(onOpenNextSeason)
     LaunchedEffect(vm) {
         vm.nextSeasonRequests.collect { request ->
@@ -392,11 +377,9 @@ fun WatchScreen(
     }
 
     // Drive orientation from the fullscreen flag; restore it (and the bars) on leave.
-    DisposableEffect(fullscreen, fullscreenFromTurn, device.isTv) {
+    DisposableEffect(fullscreen, device.isTv) {
         if (activity != null && !device.isTv) {
-            activity.requestedOrientation = if (fullscreen && fullscreenFromTurn) {
-                ActivityInfo.SCREEN_ORIENTATION_USER
-            } else if (fullscreen) {
+            activity.requestedOrientation = if (fullscreen) {
                 ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             } else {
                 ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
@@ -450,7 +433,17 @@ fun WatchScreen(
             pauseAndBack()
         }
     }
-    BackHandler(enabled = fullscreen) { if (device.isTv) tvBack() else fullscreen = false }
+    // On a phone the player sits over the episode page: leaving it pauses, keeping the item loaded
+    // so Play picks up where it stopped.
+    val leavePlayer = remember {
+        {
+            currentEmbeddedPlaybackStopper?.invoke()
+            vm.commitPlaybackPosition()
+            PlaybackService.pauseActivePlayback()
+            fullscreen = false
+        }
+    }
+    BackHandler(enabled = fullscreen) { if (device.isTv) tvBack() else leavePlayer() }
     BackHandler(enabled = !fullscreen) { if (device.isTv) tvBack() else pauseAndBack() }
 
     // Pause however the screen is left (back, Anime page, notification nav) — not just the
@@ -463,6 +456,16 @@ fun WatchScreen(
             vm.commitPlaybackPosition()
             PlaybackService.pauseActivePlayback()
         }
+    }
+    // Going to another app saves the exact position at once. The periodic save can be eight
+    // seconds behind, and if the system reclaims the app in the background that is what reopens.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) vm.commitPlaybackPosition()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     // Whether a refresh the viewer asked for is still running, so a second press says so rather
@@ -640,11 +643,13 @@ fun WatchScreen(
                         externalPlaybackRequested = useExternalPlayer
                         if (useExternalPlayer) PlaybackService.stopActivePlayback()
                         if (device.isTv) fullscreen = true
+                        // A phone picks its episode on the episode page, the player's list included.
+                        if (!device.isTv && fullscreen) leavePlayer()
                         vm.playIndex(index, externalPlayer = useExternalPlayer)
                     },
                     onWebFallback = { webFallback = true },
-                    onToggleFullscreen = { fullscreen = !fullscreen },
-                    onFullscreenChanged = { fullscreen = it },
+                    onToggleFullscreen = { if (fullscreen && !device.isTv) leavePlayer() else fullscreen = !fullscreen },
+                    onFullscreenChanged = { if (!it && fullscreen && !device.isTv) leavePlayer() else fullscreen = it },
                     onProgress = vm::onProgress,
                     onPlaybackError = vm::onPlaybackError,
                     onPlaybackStalled = vm::onPlaybackStalled,
@@ -815,7 +820,9 @@ private fun WatchContent(
             res = res,
             context = sourceContext,
             preferredLanguages = preferredSourceLanguages.mapTo(linkedSetOf()) { it.label },
-            playingTorrentUrl = playingTorrentUrl,
+            // The page has no player running, so nothing reports a playing release: the one
+            // the episode resolved to is the one Play will open.
+            playingTorrentUrl = playingTorrentUrl ?: data.chosenStream?.url,
             onChangeSource = onChangeSource,
         )
     }
@@ -1255,6 +1262,43 @@ private fun WatchContent(
         val availableWidthDp = maxWidth
         val availableHeightDp = maxHeight
         Column(Modifier.fillMaxSize()) {
+        if (!device.isTv && !fullscreen) {
+            MobileEpisodePage(
+                data = data,
+                sourceOptions = playerSourceOptions,
+                onBack = onBack,
+                onPlay = { onFullscreenChanged(true) },
+                onSelectEpisode = onSelectEpisode,
+                summary = {
+                    WatchEpisodeSummary(
+                        data = data,
+                        saved = saved,
+                        onToggleSaved = onToggleSaved,
+                        onOpenAnime = onOpenAnime,
+                        episodeDownload = episodeDownload,
+                        hasOfflineCopy = hasOfflineCopy,
+                        downloadPreparing = downloadPreparing,
+                        canDownload = streamForDownload != null,
+                        canSaveToDevice = canSaveToDevice,
+                        onDownload = showDownloadDialog,
+                        modifier = Modifier.padding(horizontal = device.pagePadding),
+                    )
+                },
+                footer = {
+                    data.notice?.let { notice ->
+                        Text(
+                            text = notice,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = device.pagePadding, vertical = 5.dp),
+                        )
+                    }
+                    BulkDownloadStatus(modifier = Modifier.padding(horizontal = device.pagePadding))
+                },
+                modifier = Modifier.fillMaxWidth().weight(1f),
+            )
+            return@Column
+        }
         val playerModifier = if (fullscreen) {
             Modifier.fillMaxSize()
         } else {
@@ -1543,7 +1587,9 @@ private fun WatchContent(
                         title = data.seriesTitle,
                         subtitle = listOfNotNull(
                             if (isMovie) null else stringResource(R.string.watch_a_episode_n, data.current.displayNumber),
-                            ProviderCatalog.label(data.provider),
+                            // A torrent is told apart by its release, not by the word "Torrent".
+                            playerSourceOptions.firstOrNull { it.selected && it.release }?.label
+                                ?: ProviderCatalog.label(data.provider),
                         ).joinToString(" · "),
                     )
                 }
@@ -1819,8 +1865,10 @@ private fun WatchEpisodeSummary(
     val context = LocalContext.current
     val res = LocalResources.current
     val isMovie = isMovieFormat(data.seriesFormat)
-    val description = remember(data.anilistId, data.description) {
-        data.description?.cleanAniListDescription().orEmpty()
+    // The episode's own synopsis where a catalogue has one; the series' otherwise.
+    val description = remember(data.anilistId, data.description, data.current.overview) {
+        data.current.overview?.takeIf { it.isNotBlank() && !isMovie }
+            ?: data.description?.cleanAniListDescription().orEmpty()
     }
     val providerDownloadUrl = remember(data.sources.download) {
         data.sources.download?.trim()?.takeIf { url ->
@@ -1868,13 +1916,14 @@ private fun WatchEpisodeSummary(
         val scoreShown = data.averageScore?.let { "★ " + formatScorePercent(it, LocalResources.current) }
         // Read aloud as words: the star alone is announced as "black star".
         val scoreSpoken = data.averageScore?.let { stringResource(R.string.watch_a_score, it) }
+        val facts = episodeFactsLine(data.current)
         Text(
-            text = listOfNotNull(scoreShown, episodeLine).joinToString(" · "),
+            text = listOfNotNull(scoreShown, episodeLine, facts).joinToString(" · "),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
                 .padding(top = 3.dp)
-                .semantics { contentDescription = listOfNotNull(scoreSpoken, episodeLine).joinToString(", ") },
+                .semantics { contentDescription = listOfNotNull(scoreSpoken, episodeLine, facts).joinToString(", ") },
         )
 
         if (description.isNotBlank()) {
@@ -2674,7 +2723,7 @@ private fun episodeFactsLine(episode: EpisodeItem): String? {
         episodeAirDate(episode.airDate)?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
     }
     val runtime = episode.runtime?.takeIf { it > 0 }?.let { stringResource(R.string.browse_detail_minutes, it) }
-    return listOfNotNull(aired, runtime).joinToString("  ·  ").ifEmpty { null }
+    return listOfNotNull(aired, runtime).joinToString(" · ").ifEmpty { null }
 }
 
 /** Compact server and audio selectors. Choosing a server also makes it the global preference. */

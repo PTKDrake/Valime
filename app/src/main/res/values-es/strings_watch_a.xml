@@ -242,4 +242,11 @@
         <item quantity="one">%1$d descarga</item>
         <item quantity="other">%1$d descargas</item>
     </plurals>
+    <string name="watch_a_share_episode">Compartir episodio</string>
+    <string name="watch_a_no_playable_source">Ninguna fuente reproduce este episodio todavía</string>
+    <string name="watch_a_all_episodes">Episodios</string>
+    <string name="watch_a_audio_single">Esta transmisión tiene una sola pista de audio.</string>
+    <string name="watch_a_os_all_count">Todos · %1$d</string>
+    <string name="watch_a_os_season_short">T</string>
+    <string name="watch_a_os_episode_short">Ep</string>
 </resources>

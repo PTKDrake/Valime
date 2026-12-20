@@ -33,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Cast
+import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
@@ -347,10 +348,16 @@ fun PlayerSurface(
     val res = LocalResources.current
     val device = LocalAppDeviceProfile.current
     val scope = rememberCoroutineScope()
-    var attachedSubtitles by remember(animeId, episode) {
-        mutableStateOf<List<SubtitleItem>>(emptyList())
+    val attachedKey = AttachedSubtitleMemory.key(animeId, episode)
+    var attachedSubtitles by remember(attachedKey) {
+        mutableStateOf(AttachedSubtitleMemory.get(attachedKey)?.subtitles.orEmpty())
     }
-    var selectedAttachedSubtitleUrl by remember(animeId, episode) { mutableStateOf<String?>(null) }
+    var selectedAttachedSubtitleUrl by remember(attachedKey) {
+        mutableStateOf(AttachedSubtitleMemory.get(attachedKey)?.selectedUrl)
+    }
+    LaunchedEffect(attachedKey, attachedSubtitles, selectedAttachedSubtitleUrl) {
+        AttachedSubtitleMemory.put(attachedKey, AttachedSubtitleMemory.Entry(attachedSubtitles, selectedAttachedSubtitleUrl))
+    }
     var openSubtitlesVisible by remember(animeId, episode) { mutableStateOf(false) }
     var sourcesPanelExpanded by remember(animeId, episode) { mutableStateOf(false) }
     val allSubtitles = remember(subtitles, attachedSubtitles) {
@@ -485,6 +492,34 @@ fun PlayerSurface(
     // Attaching a file is a deliberate choice for the episode on screen, and it is marked only as
     // the default track — which a language preference outranks in Media3's scoring. So the standing
     // preference stands down for as long as an attached subtitle is the selected one.
+    // The default flag only suggests the attached track; an embedded track flagged default as well,
+    // or a forced one, could still win. Select it outright once the player lists it, once per
+    // prepare, so a later pick from the captions panel is left alone.
+    var attachedSelectionApplied by remember(attachedKey) { mutableStateOf<String?>(null) }
+    LaunchedEffect(controller, tracksRevision, selectedAttachedSubtitleUrl, preparedSubtitleSignature) {
+        val activeController = controller ?: return@LaunchedEffect
+        val url = selectedAttachedSubtitleUrl ?: return@LaunchedEffect
+        val applyKey = "$url|$preparedSubtitleSignature"
+        if (attachedSelectionApplied == applyKey) return@LaunchedEffect
+        val label = attachedSubtitles.firstOrNull { it.url == url }?.label
+        val match = activeController.currentTracks.groups
+            .filter { it.type == C.TRACK_TYPE_TEXT && it.isSupported }
+            .firstNotNullOfOrNull { group ->
+                (0 until group.length).firstOrNull { index ->
+                    val format = group.getTrackFormat(index)
+                    format.id?.endsWith(url) == true || label != null && format.label == label
+                }?.let { group to it }
+            } ?: return@LaunchedEffect
+        attachedSelectionApplied = applyKey
+        val (group, index) = match
+        if (group.isTrackSelected(index)) return@LaunchedEffect
+        activeController.trackSelectionParameters = activeController.trackSelectionParameters
+            .buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, listOf(index)))
+            .build()
+        DiagnosticsLog.event("PlayerSurface attached subtitle selected label=${label?.take(60)}")
+    }
     LaunchedEffect(
         controller,
         preferredSubtitleLanguage,
@@ -1023,6 +1058,7 @@ fun PlayerSurface(
             .setSubtitleConfigurations(
                 allSubtitles.mapIndexed { index, subtitle ->
                     MediaItem.SubtitleConfiguration.Builder(Uri.parse(subtitle.url))
+                        .setId(subtitle.url)
                         .setMimeType(subtitle.mimeType ?: mimeFor(subtitle.url))
                         .setLanguage(subtitle.language)
                         .setLabel(subtitle.label)
@@ -1249,6 +1285,9 @@ fun PlayerSurface(
     val screenReaderActive = rememberScreenReaderActive()
     val inputModeManager = LocalInputModeManager.current
     var settingsExpanded by perSurface.settingsExpanded
+    // The Audio button opens the settings panel's slot with only the audio sections in it, so it
+    // shares every rule the panels already follow (controls held up, Back closes it first).
+    var audioPanelOnly by remember { mutableStateOf(false) }
     var captionsExpanded by perSurface.captionsExpanded
     var captionAppearanceVisible by perSurface.captionAppearanceVisible
     // TalkBack users can't discover the hidden control row through a key press, so present it
@@ -2263,6 +2302,15 @@ fun PlayerSurface(
                     )
                 }
                 PlayerActionPill(
+                    label = stringResource(R.string.watch_a_audio),
+                    icon = Icons.Default.Audiotrack,
+                    onClick = {
+                        audioPanelOnly = true
+                        settingsExpanded = true
+                        phoneControlsInteraction++
+                    },
+                )
+                PlayerActionPill(
                     label = stringResource(R.string.watch_b_subtitles),
                     icon = Icons.Default.ClosedCaption,
                     onClick = {
@@ -2283,6 +2331,7 @@ fun PlayerSurface(
                     label = stringResource(R.string.watch_b_settings),
                     icon = Icons.Default.Settings,
                     onClick = {
+                        audioPanelOnly = false
                         settingsExpanded = true
                         phoneControlsInteraction++
                     },
@@ -2343,7 +2392,26 @@ fun PlayerSurface(
             } else {
                 emptyList()
             }
-            PlayerSettingsSheet(
+            if (audioPanelOnly && !device.isTv) {
+                PlayerAudioSheet(
+                    onDismiss = {
+                        settingsExpanded = false
+                        audioPanelOnly = false
+                    },
+                    fullscreen = isFullscreen,
+                    audioSwitch = audioSwitch,
+                    onAudioSwitch = { choice ->
+                        if (choice != audioSwitch?.selected) {
+                            settingsExpanded = false
+                            audioPanelOnly = false
+                            onAudioSwitch(choice)
+                        }
+                    },
+                    audioOptions = audioOptions,
+                    audioFormat = audioOutputFormat?.label,
+                )
+            } else PlayerSettingsSheet(
+                showAudio = device.isTv,
                 onDismiss = {
                     settingsExpanded = false
                     restoreTvControlsFocus()

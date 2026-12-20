@@ -78,6 +78,9 @@ internal const val MIN_SKIP_LOOKUP_DURATION_MS = 60_000L
  */
 private const val MIRURO_CATALOG_WAIT_MS = 8_000L
 
+/** How long a left episode keeps its resolved stream for a return; provider links expire. */
+private const val SESSION_REUSE_MS = 45 * 60_000L
+
 /**
  * How long an unpinned start, having found the episode on a fast native server first, still waits
  * for Miruro before resolving. Miruro's servers resolve in ~100ms, so one that is a moment behind
@@ -572,6 +575,22 @@ class WatchViewModel : ViewModel() {
             DiagnosticsLog.event("Watch start ignored duplicate key=$key")
             return
         }
+        // Coming back to the episode this session already holds: keep its sources and stream.
+        // The route may name the server from history rather than the one first asked for.
+        val held = (_state.value as? UiState.Success)?.data
+        if (
+            held != null && held.anilistId == id && held.chosenStream != null &&
+            episodeNumber.toDoubleOrNull() == held.current.number &&
+            (providerName == held.provider || providerName == DEFAULT_PREFERRED_PROVIDER) &&
+            !externalPlayer && !requireExternalPlayer && startAtMs == null &&
+            android.os.SystemClock.elapsedRealtime() - lastSessionUseMs < SESSION_REUSE_MS
+        ) {
+            DiagnosticsLog.event("Watch start reused loaded session key=$key provider=${held.provider}")
+            startedKey = key
+            lastSessionUseMs = android.os.SystemClock.elapsedRealtime()
+            return
+        }
+        lastSessionUseMs = android.os.SystemClock.elapsedRealtime()
         DiagnosticsLog.event("Watch start key=$key")
         startedKey = key
         anilistId = id
@@ -1806,6 +1825,10 @@ class WatchViewModel : ViewModel() {
         failedSources.clear()
         stalledSources.clear()
         deferredEmbedSources.clear()
+        // A pick is what Continue Watching should reopen, even before anything plays from it.
+        LibraryStore.historyFor(anilistId)
+            ?.takeIf { it.episodeNumber == currentNumber }
+            ?.let { LibraryStore.upsertHistory(it.copy(provider = providerName, category = nextVariant.route)) }
         if (current != null) {
             _state.value = UiState.Success(
                 current.copy(
@@ -1892,6 +1915,8 @@ class WatchViewModel : ViewModel() {
     }
 
     private var lastProgressSave = 0L
+    /** When this session last played or opened; an old one's stream links may have expired. */
+    private var lastSessionUseMs = 0L
     private var lastKnownPositionMs = 0L
     private var lastKnownDurationMs = 0L
     private var lastKnownNumber: Double? = null
@@ -1926,6 +1951,7 @@ class WatchViewModel : ViewModel() {
             progressReportsForStream = 0
         }
         progressReportsForStream++
+        lastSessionUseMs = android.os.SystemClock.elapsedRealtime()
         lastKnownPositionMs = positionMs
         lastKnownDurationMs = durationMs
         lastKnownNumber = data.current.number
