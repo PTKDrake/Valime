@@ -137,6 +137,9 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.ptkdrake.valime.data.AppGraph
@@ -294,7 +297,9 @@ fun WatchScreen(
     // video — episode grid, source pickers, season summary — is the anime page's job now, and
     // showing it again on the way out only put a second, worse copy of it between the viewer and
     // the screen they actually wanted. Everything it offered lives in the player's own panels.
-    var fullscreen by remember(animeId, device.isTv) { mutableStateOf(device.isTv || startFullscreen) }
+    // Saveable: when the system recreates the activity behind another app, the viewer comes back
+    // to the player they left rather than to the episode page.
+    var fullscreen by rememberSaveable(animeId, device.isTv) { mutableStateOf(device.isTv || startFullscreen) }
     val currentFullscreen by rememberUpdatedState(fullscreen)
     // Turning a phone on its side while watching is asking for the big picture: the inline player
     // left two thirds of a 430dp-tall window for a 16:9 box with the title and synopsis crammed
@@ -473,6 +478,16 @@ fun WatchScreen(
             vm.commitPlaybackPosition()
             PlaybackService.pauseActivePlayback()
         }
+    }
+    // Going to another app saves the exact position at once. The periodic save can be eight
+    // seconds behind, and if the system reclaims the app in the background that is what reopens.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) vm.commitPlaybackPosition()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     // Whether a refresh the viewer asked for is still running, so a second press says so rather
