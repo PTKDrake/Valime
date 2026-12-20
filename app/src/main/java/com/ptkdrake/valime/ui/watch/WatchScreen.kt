@@ -309,7 +309,7 @@ fun WatchScreen(
     // turning upright again returns to the page, as the fullscreen button's locked landscape does not.
     var fullscreenFromTurn by remember(animeId) { mutableStateOf(false) }
     LaunchedEffect(phoneLandscape) {
-        if (phoneLandscape && wasPhoneLandscape != true && !fullscreen && !openEpisodesInExternalPlayer) {
+        if (phoneLandscape && wasPhoneLandscape != true && !fullscreen && !openEpisodesInExternalPlayer && device.isTv) {
             fullscreenFromTurn = true
             fullscreen = true
         } else if (!phoneLandscape && wasPhoneLandscape == true && fullscreen && fullscreenFromTurn) {
@@ -450,7 +450,17 @@ fun WatchScreen(
             pauseAndBack()
         }
     }
-    BackHandler(enabled = fullscreen) { if (device.isTv) tvBack() else fullscreen = false }
+    // On a phone the player sits over the episode page: leaving it pauses, keeping the item loaded
+    // so Play picks up where it stopped.
+    val leavePlayer = remember {
+        {
+            currentEmbeddedPlaybackStopper?.invoke()
+            vm.commitPlaybackPosition()
+            PlaybackService.pauseActivePlayback()
+            fullscreen = false
+        }
+    }
+    BackHandler(enabled = fullscreen) { if (device.isTv) tvBack() else leavePlayer() }
     BackHandler(enabled = !fullscreen) { if (device.isTv) tvBack() else pauseAndBack() }
 
     // Pause however the screen is left (back, Anime page, notification nav) — not just the
@@ -640,11 +650,13 @@ fun WatchScreen(
                         externalPlaybackRequested = useExternalPlayer
                         if (useExternalPlayer) PlaybackService.stopActivePlayback()
                         if (device.isTv) fullscreen = true
+                        // A phone picks its episode on the episode page, the player's list included.
+                        if (!device.isTv && fullscreen) leavePlayer()
                         vm.playIndex(index, externalPlayer = useExternalPlayer)
                     },
                     onWebFallback = { webFallback = true },
-                    onToggleFullscreen = { fullscreen = !fullscreen },
-                    onFullscreenChanged = { fullscreen = it },
+                    onToggleFullscreen = { if (fullscreen && !device.isTv) leavePlayer() else fullscreen = !fullscreen },
+                    onFullscreenChanged = { if (!it && fullscreen && !device.isTv) leavePlayer() else fullscreen = it },
                     onProgress = vm::onProgress,
                     onPlaybackError = vm::onPlaybackError,
                     onPlaybackStalled = vm::onPlaybackStalled,
@@ -1255,6 +1267,43 @@ private fun WatchContent(
         val availableWidthDp = maxWidth
         val availableHeightDp = maxHeight
         Column(Modifier.fillMaxSize()) {
+        if (!device.isTv && !fullscreen) {
+            MobileEpisodePage(
+                data = data,
+                sourceOptions = playerSourceOptions,
+                onBack = onBack,
+                onPlay = { onFullscreenChanged(true) },
+                onSelectEpisode = onSelectEpisode,
+                summary = {
+                    WatchEpisodeSummary(
+                        data = data,
+                        saved = saved,
+                        onToggleSaved = onToggleSaved,
+                        onOpenAnime = onOpenAnime,
+                        episodeDownload = episodeDownload,
+                        hasOfflineCopy = hasOfflineCopy,
+                        downloadPreparing = downloadPreparing,
+                        canDownload = streamForDownload != null,
+                        canSaveToDevice = canSaveToDevice,
+                        onDownload = showDownloadDialog,
+                        modifier = Modifier.padding(horizontal = device.pagePadding),
+                    )
+                },
+                footer = {
+                    data.notice?.let { notice ->
+                        Text(
+                            text = notice,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = device.pagePadding, vertical = 5.dp),
+                        )
+                    }
+                    BulkDownloadStatus(modifier = Modifier.padding(horizontal = device.pagePadding))
+                },
+                modifier = Modifier.fillMaxWidth().weight(1f),
+            )
+            return@Column
+        }
         val playerModifier = if (fullscreen) {
             Modifier.fillMaxSize()
         } else {
@@ -1819,8 +1868,10 @@ private fun WatchEpisodeSummary(
     val context = LocalContext.current
     val res = LocalResources.current
     val isMovie = isMovieFormat(data.seriesFormat)
-    val description = remember(data.anilistId, data.description) {
-        data.description?.cleanAniListDescription().orEmpty()
+    // The episode's own synopsis where a catalogue has one; the series' otherwise.
+    val description = remember(data.anilistId, data.description, data.current.overview) {
+        data.current.overview?.takeIf { it.isNotBlank() && !isMovie }
+            ?: data.description?.cleanAniListDescription().orEmpty()
     }
     val providerDownloadUrl = remember(data.sources.download) {
         data.sources.download?.trim()?.takeIf { url ->
@@ -1868,13 +1919,14 @@ private fun WatchEpisodeSummary(
         val scoreShown = data.averageScore?.let { "★ " + formatScorePercent(it, LocalResources.current) }
         // Read aloud as words: the star alone is announced as "black star".
         val scoreSpoken = data.averageScore?.let { stringResource(R.string.watch_a_score, it) }
+        val facts = episodeFactsLine(data.current)
         Text(
-            text = listOfNotNull(scoreShown, episodeLine).joinToString(" · "),
+            text = listOfNotNull(scoreShown, episodeLine, facts).joinToString(" · "),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
                 .padding(top = 3.dp)
-                .semantics { contentDescription = listOfNotNull(scoreSpoken, episodeLine).joinToString(", ") },
+                .semantics { contentDescription = listOfNotNull(scoreSpoken, episodeLine, facts).joinToString(", ") },
         )
 
         if (description.isNotBlank()) {
@@ -2674,7 +2726,7 @@ private fun episodeFactsLine(episode: EpisodeItem): String? {
         episodeAirDate(episode.airDate)?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
     }
     val runtime = episode.runtime?.takeIf { it > 0 }?.let { stringResource(R.string.browse_detail_minutes, it) }
-    return listOfNotNull(aired, runtime).joinToString("  ·  ").ifEmpty { null }
+    return listOfNotNull(aired, runtime).joinToString(" · ").ifEmpty { null }
 }
 
 /** Compact server and audio selectors. Choosing a server also makes it the global preference. */

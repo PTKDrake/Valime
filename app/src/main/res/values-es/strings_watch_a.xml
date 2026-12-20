@@ -242,4 +242,7 @@
         <item quantity="one">%1$d descarga</item>
         <item quantity="other">%1$d descargas</item>
     </plurals>
+    <string name="watch_a_share_episode">Compartir episodio</string>
+    <string name="watch_a_no_playable_source">Ninguna fuente reproduce este episodio todavía</string>
+    <string name="watch_a_all_episodes">Episodios</string>
 </resources>
