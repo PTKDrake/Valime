@@ -1806,6 +1806,10 @@ class WatchViewModel : ViewModel() {
         failedSources.clear()
         stalledSources.clear()
         deferredEmbedSources.clear()
+        // A pick is what Continue Watching should reopen, even before anything plays from it.
+        LibraryStore.historyFor(anilistId)
+            ?.takeIf { it.episodeNumber == currentNumber }
+            ?.let { LibraryStore.upsertHistory(it.copy(provider = providerName, category = nextVariant.route)) }
         if (current != null) {
             _state.value = UiState.Success(
                 current.copy(
