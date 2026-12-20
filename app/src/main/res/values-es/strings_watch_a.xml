@@ -245,4 +245,5 @@
     <string name="watch_a_share_episode">Compartir episodio</string>
     <string name="watch_a_no_playable_source">Ninguna fuente reproduce este episodio todavía</string>
     <string name="watch_a_all_episodes">Episodios</string>
+    <string name="watch_a_audio_single">Esta transmisión tiene una sola pista de audio.</string>
 </resources>

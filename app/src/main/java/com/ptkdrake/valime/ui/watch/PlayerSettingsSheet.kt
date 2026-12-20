@@ -154,6 +154,8 @@ internal fun PlayerSettingsSheet(
     onReportSkipTiming: (() -> Unit)? = null,
     onEnterPip: (() -> Unit)? = null,
     onOpenInExternalPlayer: (() -> Unit)? = null,
+    /** False where the player has its own Audio button, so the two do not list the same thing. */
+    showAudio: Boolean = true,
 ) {
     var settingsTab by rememberSaveable { mutableStateOf(SettingsTab.MEDIA) }
     PlayerOptionsSheet(
@@ -174,10 +176,10 @@ internal fun PlayerSettingsSheet(
             qualityMessage = qualityMessage,
             serverOptions = serverOptions,
             serverMessage = serverMessage,
-            audioSwitch = audioSwitch,
+            audioSwitch = audioSwitch.takeIf { showAudio },
             onAudioSwitch = onAudioSwitch,
-            audioOptions = audioOptions,
-            audioFormat = audioFormat,
+            audioOptions = audioOptions.takeIf { showAudio }.orEmpty(),
+            audioFormat = audioFormat.takeIf { showAudio },
             contentScale = contentScale,
             onContentScaleChange = onContentScaleChange,
             autoSkip = autoSkip,
@@ -635,6 +637,53 @@ private fun ColumnScope.SheetSections(
         serverMessage?.let { MidnightHelper(it) }
     }
 
+    AudioSections(audioSwitch, onAudioSwitch, audioOptions, audioFormat)
+
+    contentScale?.let { current ->
+        MidnightSectionLabel(stringResource(R.string.watch_a_screen_size))
+        MidnightUnderlineSelector(
+            options = PlayerContentScale.entries,
+            selected = current,
+            onSelect = onContentScaleChange,
+            tabLabel = { it.displayLabel(res) },
+            claimInitialFocus = false,
+        )
+    }
+}
+
+/** The player's Audio button: sub or dub, the track inside the stream, and what it is encoded as. */
+@Composable
+internal fun PlayerAudioSheet(
+    onDismiss: () -> Unit,
+    fullscreen: Boolean,
+    audioSwitch: PlayerAudioSwitch?,
+    onAudioSwitch: (PlayerAudioChoice) -> Unit,
+    audioOptions: List<PlayerQualityOption>,
+    audioFormat: String?,
+) {
+    PlayerOptionsSheet(
+        title = stringResource(R.string.watch_a_audio),
+        paneTitle = stringResource(R.string.watch_a_audio),
+        closeDescription = stringResource(R.string.watch_a_close_settings),
+        onDismiss = onDismiss,
+        fullscreen = fullscreen,
+    ) {
+        MidnightSectionLabel(stringResource(R.string.watch_a_volume))
+        PlayerSliderRow { MediaVolumeSlider(modifier = Modifier.weight(1f), showPercentLabel = true) }
+        AudioSections(audioSwitch, onAudioSwitch, audioOptions, audioFormat)
+        if (audioSwitch == null && audioOptions.size <= 1 && audioFormat == null) {
+            MidnightInlineNotice(stringResource(R.string.watch_a_audio_single))
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.AudioSections(
+    audioSwitch: PlayerAudioSwitch?,
+    onAudioSwitch: (PlayerAudioChoice) -> Unit,
+    audioOptions: List<PlayerQualityOption>,
+    audioFormat: String?,
+) {
     audioSwitch?.let { switch ->
         MidnightSectionLabel(stringResource(R.string.watch_a_audio))
         MidnightUnderlineSelector(
@@ -671,17 +720,6 @@ private fun ColumnScope.SheetSections(
     audioFormat?.let {
         MidnightSectionLabel(stringResource(R.string.watch_a_audio_format))
         MidnightHelper(it)
-    }
-
-    contentScale?.let { current ->
-        MidnightSectionLabel(stringResource(R.string.watch_a_screen_size))
-        MidnightUnderlineSelector(
-            options = PlayerContentScale.entries,
-            selected = current,
-            onSelect = onContentScaleChange,
-            tabLabel = { it.displayLabel(res) },
-            claimInitialFocus = false,
-        )
     }
 }
 

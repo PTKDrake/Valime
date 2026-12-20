@@ -33,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Cast
+import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
@@ -1249,6 +1250,9 @@ fun PlayerSurface(
     val screenReaderActive = rememberScreenReaderActive()
     val inputModeManager = LocalInputModeManager.current
     var settingsExpanded by perSurface.settingsExpanded
+    // The Audio button opens the settings panel's slot with only the audio sections in it, so it
+    // shares every rule the panels already follow (controls held up, Back closes it first).
+    var audioPanelOnly by remember { mutableStateOf(false) }
     var captionsExpanded by perSurface.captionsExpanded
     var captionAppearanceVisible by perSurface.captionAppearanceVisible
     // TalkBack users can't discover the hidden control row through a key press, so present it
@@ -2263,6 +2267,15 @@ fun PlayerSurface(
                     )
                 }
                 PlayerActionPill(
+                    label = stringResource(R.string.watch_a_audio),
+                    icon = Icons.Default.Audiotrack,
+                    onClick = {
+                        audioPanelOnly = true
+                        settingsExpanded = true
+                        phoneControlsInteraction++
+                    },
+                )
+                PlayerActionPill(
                     label = stringResource(R.string.watch_b_subtitles),
                     icon = Icons.Default.ClosedCaption,
                     onClick = {
@@ -2283,6 +2296,7 @@ fun PlayerSurface(
                     label = stringResource(R.string.watch_b_settings),
                     icon = Icons.Default.Settings,
                     onClick = {
+                        audioPanelOnly = false
                         settingsExpanded = true
                         phoneControlsInteraction++
                     },
@@ -2343,7 +2357,26 @@ fun PlayerSurface(
             } else {
                 emptyList()
             }
-            PlayerSettingsSheet(
+            if (audioPanelOnly && !device.isTv) {
+                PlayerAudioSheet(
+                    onDismiss = {
+                        settingsExpanded = false
+                        audioPanelOnly = false
+                    },
+                    fullscreen = isFullscreen,
+                    audioSwitch = audioSwitch,
+                    onAudioSwitch = { choice ->
+                        if (choice != audioSwitch?.selected) {
+                            settingsExpanded = false
+                            audioPanelOnly = false
+                            onAudioSwitch(choice)
+                        }
+                    },
+                    audioOptions = audioOptions,
+                    audioFormat = audioOutputFormat?.label,
+                )
+            } else PlayerSettingsSheet(
+                showAudio = device.isTv,
                 onDismiss = {
                     settingsExpanded = false
                     restoreTvControlsFocus()

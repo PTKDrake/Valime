@@ -243,4 +243,5 @@
     <string name="watch_a_share_episode">Chia sẻ tập</string>
     <string name="watch_a_no_playable_source">Chưa có nguồn phát được tập này</string>
     <string name="watch_a_all_episodes">Chọn tập</string>
+    <string name="watch_a_audio_single">Luồng này chỉ có một bản âm thanh.</string>
 </resources>
